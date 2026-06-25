@@ -1,0 +1,135 @@
+import { useState } from 'react'
+import { Layout, Menu, Button, Space, Typography, Tag, Drawer, Grid } from 'antd'
+import {
+  SafetyCertificateOutlined,
+  TeamOutlined,
+  LogoutOutlined,
+  ShopOutlined,
+  MenuOutlined,
+  ScissorOutlined,
+} from '@ant-design/icons'
+import { useNavigate, useLocation, Outlet } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+
+const { Sider, Header, Content } = Layout
+const { Text } = Typography
+const { useBreakpoint } = Grid
+
+const SIDER_WIDTH = 220
+
+export const AppLayout: React.FC = () => {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { auth, logout } = useAuth()
+  const screens = useBreakpoint()
+  const isMobile = !screens.md
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
+  const menuItems = [
+    {
+      key: '/roles',
+      icon: <SafetyCertificateOutlined />,
+      label: 'Roles & Permissions',
+    },
+    {
+      key: '/users',
+      icon: <TeamOutlined />,
+      label: 'User Role Assignment',
+    },
+    {
+      key: '/work-types',
+      icon: <ScissorOutlined />,
+      label: 'Work Types',
+    },
+  ]
+
+  const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key ?? '/roles'
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login')
+  }
+
+  const handleMenuClick = ({ key }: { key: string }) => {
+    navigate(key)
+    setDrawerOpen(false)
+  }
+
+  const sidebarContent = (
+    <>
+      <div style={{ padding: '20px 16px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+        <Text strong style={{ color: '#fff', fontSize: 16 }}>NDS Admin</Text>
+        <div style={{ marginTop: 6 }}>
+          <ShopOutlined style={{ color: '#aaa', marginRight: 6 }} />
+          <Text style={{ color: '#aaa', fontSize: 12 }}>{auth?.boutiqueName}</Text>
+        </div>
+      </div>
+      <Menu
+        theme="dark"
+        mode="inline"
+        selectedKeys={[selectedKey]}
+        items={menuItems}
+        onClick={handleMenuClick}
+        style={{ marginTop: 8 }}
+      />
+    </>
+  )
+
+  return (
+    <Layout style={{ minHeight: '100vh' }}>
+      {isMobile ? (
+        <Drawer
+          placement="left"
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          width={SIDER_WIDTH}
+          styles={{ body: { padding: 0, background: '#001529' }, header: { display: 'none' } }}
+        >
+          {sidebarContent}
+        </Drawer>
+      ) : (
+        <Sider width={SIDER_WIDTH} theme="dark" style={{ position: 'fixed', height: '100vh', left: 0 }}>
+          {sidebarContent}
+        </Sider>
+      )}
+
+      <Layout style={{ marginLeft: isMobile ? 0 : SIDER_WIDTH }}>
+        <Header
+          style={{
+            background: '#fff',
+            padding: '0 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottom: '1px solid #f0f0f0',
+            position: 'sticky',
+            top: 0,
+            zIndex: 10,
+          }}
+        >
+          {isMobile ? (
+            <Button
+              icon={<MenuOutlined />}
+              onClick={() => setDrawerOpen(true)}
+              type="text"
+              style={{ fontSize: 18 }}
+            />
+          ) : (
+            <div />
+          )}
+          <Space>
+            <Text type="secondary" style={{ fontSize: 13 }}>{auth?.userName}</Text>
+            <Tag color="blue">Admin</Tag>
+            <Button icon={<LogoutOutlined />} onClick={handleLogout} type="text" size="small">
+              {!isMobile && 'Logout'}
+            </Button>
+          </Space>
+        </Header>
+
+        <Content style={{ padding: isMobile ? 12 : 24, background: '#f5f5f5', minHeight: 'calc(100vh - 64px)' }}>
+          <Outlet />
+        </Content>
+      </Layout>
+    </Layout>
+  )
+}
