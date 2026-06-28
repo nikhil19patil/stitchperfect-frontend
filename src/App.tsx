@@ -1,0 +1,109 @@
+import { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { ConfigProvider, App as AntApp, Spin } from 'antd';
+import type { ReactElement } from 'react';
+import LoginPage from './pages/LoginPage';
+import DashboardPage from './pages/DashboardPage';
+import OrdersPage from './pages/OrdersPage';
+import OrderDetailPage from './pages/OrderDetailPage';
+import MeasurementFormPage from './pages/MeasurementFormPage';
+import CustomersPage from './pages/CustomersPage';
+import CustomerFormPage from './pages/CustomerFormPage';
+import WorkPage from './pages/WorkPage';
+import Layout from './components/Layout';
+import { colors } from './theme';
+import { getAccessibleBoutiques } from './api/auth';
+import { loadPermissions, arePermissionsLoaded, can } from './permissions';
+
+function RequireAuth({ children }: { children: ReactElement }) {
+  const token = localStorage.getItem('token');
+  // Some endpoints (e.g. work entries) require X-Boutique-ID, and the UI gates
+  // buttons by permissions. Ensure both are resolved before rendering protected
+  // pages, even for older sessions that predate this logic.
+  const [ready, setReady] = useState(
+    () => !!localStorage.getItem('boutiqueUid') && arePermissionsLoaded()
+  );
+
+  useEffect(() => {
+    if (!token || ready) return;
+    (async () => {
+      let boutiqueUid = localStorage.getItem('boutiqueUid');
+      if (!boutiqueUid) {
+        try {
+          const boutiques = await getAccessibleBoutiques();
+          if (boutiques.length > 0) {
+            boutiqueUid = boutiques[0].uid;
+            localStorage.setItem('boutiqueUid', boutiques[0].uid);
+            localStorage.setItem('boutiqueName', boutiques[0].name);
+          }
+        } catch {
+          /* best-effort */
+        }
+      }
+      if (boutiqueUid && !arePermissionsLoaded()) {
+        await loadPermissions(boutiqueUid);
+      }
+      setReady(true);
+    })();
+  }, [token, ready]);
+
+  if (!token) return <Navigate to="/login" replace />;
+  if (!ready) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <Spin size="large" />
+      </div>
+    );
+  }
+  return children;
+}
+
+function AppLayout({ children }: { children: ReactElement }) {
+  return (
+    <RequireAuth>
+      <Layout>{children}</Layout>
+    </RequireAuth>
+  );
+}
+
+// Landing: dashboard if allowed, otherwise the first feature the user can view.
+function Landing() {
+  if (can('dashboard', 'view')) return <AppLayout><DashboardPage /></AppLayout>;
+  if (can('orders', 'view')) return <Navigate to="/orders" replace />;
+  if (can('users', 'view')) return <Navigate to="/customers" replace />;
+  if (can('work', 'view')) return <Navigate to="/work" replace />;
+  return <AppLayout><DashboardPage /></AppLayout>;
+}
+
+export default function App() {
+  return (
+    <ConfigProvider
+      theme={{
+        token: {
+          colorPrimary: colors.primary,
+          colorLink: colors.primary,
+          borderRadius: 10,
+        },
+      }}
+    >
+      <AntApp>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={<Landing />} />
+            <Route path="/orders" element={<AppLayout><OrdersPage /></AppLayout>} />
+            <Route path="/orders/new" element={<AppLayout><MeasurementFormPage mode="create" /></AppLayout>} />
+            <Route path="/orders/:orderUid" element={<AppLayout><OrderDetailPage /></AppLayout>} />
+            <Route path="/orders/:orderUid/add-item" element={<AppLayout><MeasurementFormPage mode="add" /></AppLayout>} />
+            <Route path="/orders/:orderUid/edit-item/:orderItemUid" element={<AppLayout><MeasurementFormPage mode="edit" /></AppLayout>} />
+            <Route path="/customers" element={<AppLayout><CustomersPage /></AppLayout>} />
+            <Route path="/customers/new" element={<AppLayout><CustomerFormPage mode="add" /></AppLayout>} />
+            <Route path="/customers/:uid/edit" element={<AppLayout><CustomerFormPage mode="edit" /></AppLayout>} />
+            <Route path="/work" element={<AppLayout><WorkPage /></AppLayout>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AntApp>
+    </ConfigProvider>
+  );
+}
