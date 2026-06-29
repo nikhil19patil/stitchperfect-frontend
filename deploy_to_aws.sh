@@ -10,12 +10,12 @@ SSH_KEY="~/.ssh/aws_lightsail.pem"
 REMOTE_USER="ubuntu"
 REMOTE_HOME="/home/ubuntu"
 
-DOMAIN="measurements.stitchperfect.in"
-ARTIFACT_NAME="stitchperfect-measurements-build.tar.gz"
+DOMAIN="measure.stitchperfect.in"
+ARTIFACT_NAME="stitchperfect-measure-build.tar.gz"
 
-STAGING_DIR="$REMOTE_HOME/stitchperfect-measurements-new"
-LIVE_DIR="/var/www/stitchperfect-measurements"
-OLD_DIR="/var/www/stitchperfect-measurements-old"
+STAGING_DIR="$REMOTE_HOME/stitchperfect-measure-new"
+LIVE_DIR="/var/www/stitchperfect-measure"
+OLD_DIR="/var/www/stitchperfect-measure-old"
 
 echo "🚀 Deploying StitchPerfect Measurements to AWS Lightsail..."
 echo "----------------------------------------"
@@ -27,6 +27,7 @@ echo "🧹 Cleaning previous build..."
 rm -rf dist $ARTIFACT_NAME
 
 echo "🏗 Building..."
+npm ci
 npm run build
 echo "✅ Build completed"
 
@@ -68,10 +69,14 @@ ssh -i $SSH_KEY $REMOTE_USER@$SERVER_IP << EOF
   fi
 
   echo "🚀 Promoting new release..."
-  sudo mkdir -p /var/www
+
+  sudo mkdir -p "$LIVE_DIR"
+
   sudo rsync -a --delete "$STAGING_DIR/" "$LIVE_DIR/"
-  sudo rm -rf "$STAGING_DIR"
-  sudo chown -R ubuntu:ubuntu $LIVE_DIR
+
+  sudo chown -R ubuntu:ubuntu "$LIVE_DIR"
+
+  rm -rf "$STAGING_DIR"
 
   echo "🔄 Reloading nginx..."
   sudo nginx -t && sudo systemctl reload nginx
@@ -83,17 +88,19 @@ EOF
 # VERIFY
 # =========================
 echo "🔍 Verifying..."
-sleep 3
+sleep 2
 
-HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://$DOMAIN 2>/dev/null || echo "000")
+HTTP_STATUS=$(ssh -i $SSH_KEY $REMOTE_USER@$SERVER_IP \
+"curl -k -s -o /dev/null -w '%{http_code}' https://$DOMAIN")
 
-if [ "$HTTP_STATUS" = "200" ] || [ "$HTTP_STATUS" = "301" ] || [ "$HTTP_STATUS" = "302" ]; then
-  echo "----------------------------------------"
-  echo "✅ Deployed successfully!"
-  echo "🌐 https://$DOMAIN"
-  echo "----------------------------------------"
+if [[ "$HTTP_STATUS" =~ ^(200|301|302)$ ]]; then
+    echo "----------------------------------------"
+    echo "✅ Deployed successfully!"
+    echo "🌐 https://$DOMAIN"
+    echo "----------------------------------------"
 else
-  echo "⚠️  HTTP $HTTP_STATUS — nginx config or DNS may need attention"
-  echo "   Check: ssh -i $SSH_KEY $REMOTE_USER@$SERVER_IP 'sudo nginx -t'"
-  echo "----------------------------------------"
+    echo "----------------------------------------"
+    echo "❌ Deployment verification failed!"
+    echo "HTTP Status: $HTTP_STATUS"
+    echo "----------------------------------------"
 fi

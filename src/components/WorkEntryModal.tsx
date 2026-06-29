@@ -5,6 +5,7 @@ import {
   createWorkEntry, updateWorkEntry,
 } from '../api/work';
 import type { WorkType, BoutiqueMember, WorkOrderSummary, WorkEntry } from '../api/work';
+import { can } from '../permissions';
 
 interface Props {
   open: boolean;

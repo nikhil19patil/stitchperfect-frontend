@@ -137,35 +137,37 @@ export default function WorkPage() {
         )}
       </div>
 
-      {/* Filters */}
-      <Space wrap style={{ marginBottom: 16 }}>
-        <Select
-          placeholder="Year"
-          allowClear
-          value={year ?? undefined}
-          onChange={(v) => setYear(v ?? null)}
-          style={{ width: 110 }}
-          options={years.map((y) => ({ value: y, label: String(y) }))}
-        />
-        <Select
-          placeholder="Month"
-          allowClear
-          value={month ?? undefined}
-          onChange={(v) => setMonth(v ?? null)}
-          style={{ width: 120 }}
-          options={MONTHS.map((m, i) => ({ value: i + 1, label: m }))}
-        />
-        <Select
-          placeholder="Employee"
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          value={employeeUid ?? undefined}
-          onChange={(v) => setEmployeeUid(v ?? null)}
-          style={{ width: 180 }}
-          options={members.map((m) => ({ value: m.uid, label: m.name }))}
-        />
-      </Space>
+      {/* Filters — only for managers/approvers (workers only see their own entries) */}
+      {can('work', 'approve') && (
+        <Space wrap style={{ marginBottom: 16 }}>
+          <Select
+            placeholder="Year"
+            allowClear
+            value={year ?? undefined}
+            onChange={(v) => setYear(v ?? null)}
+            style={{ width: 110 }}
+            options={years.map((y) => ({ value: y, label: String(y) }))}
+          />
+          <Select
+            placeholder="Month"
+            allowClear
+            value={month ?? undefined}
+            onChange={(v) => setMonth(v ?? null)}
+            style={{ width: 120 }}
+            options={MONTHS.map((m, i) => ({ value: i + 1, label: m }))}
+          />
+          <Select
+            placeholder="Employee"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            value={employeeUid ?? undefined}
+            onChange={(v) => setEmployeeUid(v ?? null)}
+            style={{ width: 180 }}
+            options={members.map((m) => ({ value: m.uid, label: m.name }))}
+          />
+        </Space>
+      )}
 
       {loading ? (
         <div style={{ textAlign: 'center', padding: 40 }}><Spin size="large" /></div>

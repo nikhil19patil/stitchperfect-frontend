@@ -225,7 +225,7 @@ export default function OrderDetailPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
           <div>
             <Title level={4} style={{ margin: 0, color: colors.textPrimary }}>{order.customerName}</Title>
-            <Text type="secondary">{order.customerMobile}</Text>
+            {can('users', 'view') && <Text type="secondary">{order.customerMobile}</Text>}
             {order.dueDate && (
               <div style={{ marginTop: 4 }}>
                 <Text type="secondary" style={{ fontSize: 13 }}>Due: {dayjs(order.dueDate).format('DD MMM YYYY')}</Text>
@@ -251,13 +251,15 @@ export default function OrderDetailPage() {
               }))}
             />
           )}
-          <Button
-            icon={<WhatsAppOutlined />}
-            style={{ color: colors.whatsapp, borderColor: colors.whatsapp }}
-            onClick={() => openWhatsApp(order.customerMobile)}
-          >
-            WhatsApp
-          </Button>
+          {can('users', 'view') && (
+            <Button
+              icon={<WhatsAppOutlined />}
+              style={{ color: colors.whatsapp, borderColor: colors.whatsapp }}
+              onClick={() => openWhatsApp(order.customerMobile)}
+            >
+              WhatsApp
+            </Button>
+          )}
           {can('orders', 'delete') && (
             <Popconfirm
               title="Delete this order?"
