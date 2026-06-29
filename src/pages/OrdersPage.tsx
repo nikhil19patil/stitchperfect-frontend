@@ -7,6 +7,7 @@ import type { OrderSummary } from '../api/orders';
 import { useDebounce } from '../hooks/useDebounce';
 import { colors, statusColor } from '../theme';
 import { can } from '../permissions';
+import { maskMobile } from '../utils/phone';
 
 const { Text } = Typography;
 
@@ -141,7 +142,7 @@ export default function OrdersPage() {
                       {order.customerName}
                     </div>
                     <Text type="secondary" style={{ fontSize: 13 }}>
-                      {order.customerMobile}
+                      {maskMobile(order.customerMobile)}
                     </Text>
                   </div>
                   <Tag color={sc} style={{ flexShrink: 0, borderRadius: 12, fontWeight: 500, textTransform: 'capitalize' }}>

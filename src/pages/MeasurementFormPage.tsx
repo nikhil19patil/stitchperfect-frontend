@@ -25,8 +25,14 @@ import { MEASUREMENT_MAPPINGS, FIELD_TO_API_KEY, API_KEY_TO_FIELD, SLEEVE_TYPES 
 import { colors } from '../theme';
 import OrderTypeGrid from '../components/OrderTypeGrid';
 
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+// Accept anything the picker reports as an image, plus HEIC/HEIF from iOS cameras
+// (which may arrive with an empty type) — they're converted to JPEG before upload.
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // pre-compression cap (camera photos can be large)
+function isAcceptedImage(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  if (file.type === '') return /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(file.name);
+  return false;
+}
 
 // Image type options mirrored from the Android app (value -> label)
 const IMAGE_TYPE_OPTIONS = [
@@ -163,19 +169,31 @@ export default function MeasurementFormPage({ mode }: Props) {
   };
 
   const addPendingImage = (file: File): boolean => {
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      message.error('Only JPEG, PNG, GIF or WebP images are allowed');
+    if (!isAcceptedImage(file)) {
+      message.error('Please choose an image file');
       return false;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      message.error('Image must be 5MB or smaller');
+      message.error('Image is too large');
       return false;
     }
     if (!imageType.trim()) {
       message.error('Enter an image type/label first');
       return false;
     }
-    setPendingImages((prev) => [...prev, { file, type: imageType.trim(), url: URL.createObjectURL(file) }]);
+    const type = imageType.trim();
+    // Compress/convert to JPEG immediately. This makes camera captures (HEIC on iOS,
+    // which <img> can't render) display a proper preview, and ensures the file we
+    // upload is a backend-accepted JPEG.
+    (async () => {
+      let prepared = file;
+      try {
+        prepared = await compressImage(file);
+      } catch {
+        prepared = file;
+      }
+      setPendingImages((prev) => [...prev, { file: prepared, type, url: URL.createObjectURL(prepared) }]);
+    })();
     return false; // prevent AntD auto-upload
   };
 
@@ -200,12 +218,12 @@ export default function MeasurementFormPage({ mode }: Props) {
   };
 
   // Upload all collected images and attach them to the given order item.
+  // Files are already compressed/converted to JPEG at add-time.
   const uploadPendingImages = async (orderUidForImages: string, targetOrderItemUid: string) => {
     if (pendingImages.length === 0) return;
     const attachments: AttachImage[] = [];
     for (const img of pendingImages) {
-      const compressed = await compressImage(img.file);
-      const imageUrl = await uploadImageFile(compressed);
+      const imageUrl = await uploadImageFile(img.file);
       attachments.push({ imageType: img.type, imageUrl });
     }
     await attachOrderImages(orderUidForImages, targetOrderItemUid, attachments);
@@ -416,9 +434,10 @@ export default function MeasurementFormPage({ mode }: Props) {
           }
           style={{ marginBottom: 16, borderRadius: 12 }}
         >
+          {/* Always 2 per row (pairs), matching the mobile layout on any screen */}
           <Row gutter={[12, 12]}>
             {fields.map(([fieldKey, label]) => (
-              <Col key={fieldKey} xs={12} sm={8} md={6}>
+              <Col key={fieldKey} span={12}>
                 {fieldLabel(label)}
                 <InputNumber
                   style={{ width: '100%' }}
@@ -448,46 +467,53 @@ export default function MeasurementFormPage({ mode }: Props) {
             <>
               {sleeves.length > 0 && (
                 <div style={{ overflowX: 'auto', marginBottom: 12 }}>
-                  <table style={{ borderCollapse: 'collapse', minWidth: 400 }}>
-                    <thead>
-                      <tr>
-                        <th style={sleeveThStyle}>#</th>
-                        <th style={sleeveThStyle}>Length (inches)</th>
-                        <th style={sleeveThStyle}>Round (inches)</th>
-                        <th style={sleeveThStyle}></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sleeves.map((row, i) => (
-                        <tr key={i}>
-                          <td style={sleeveTdStyle}>{i + 1}</td>
-                          <td style={sleeveTdStyle}>
-                            <InputNumber
-                              style={{ width: 100 }}
-                              placeholder='"'
-                              min={0}
-                              step={0.5}
-                              value={row.sleeveLength !== '' ? parseFloat(row.sleeveLength) || undefined : undefined}
-                              onChange={(v) => updateSleeve(i, 'sleeveLength', v !== null ? String(v) : '')}
-                            />
-                          </td>
-                          <td style={sleeveTdStyle}>
-                            <InputNumber
-                              style={{ width: 100 }}
-                              placeholder='"'
-                              min={0}
-                              step={0.5}
-                              value={row.sleeveRound !== '' ? parseFloat(row.sleeveRound) || undefined : undefined}
-                              onChange={(v) => updateSleeve(i, 'sleeveRound', v !== null ? String(v) : '')}
-                            />
-                          </td>
-                          <td style={sleeveTdStyle}>
-                            <Button danger size="small" icon={<DeleteOutlined />} onClick={() => removeSleeveRow(i)} />
-                          </td>
-                        </tr>
+                  <div style={{ display: 'inline-flex', flexDirection: 'column', gap: 10 }}>
+                    {/* Column headers: sleeve number + remove */}
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      {sleeves.map((_, i) => (
+                        <div key={i} style={{ width: SLEEVE_COL_W, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Text type="secondary" style={{ fontSize: 12 }}>Sleeve {i + 1}</Text>
+                          <Button danger size="small" type="text" icon={<DeleteOutlined />} onClick={() => removeSleeveRow(i)} />
+                        </div>
                       ))}
-                    </tbody>
-                  </table>
+                    </div>
+
+                    {/* Sleeve Length row (on top) */}
+                    <div>
+                      <div style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>Sleeve Length (inches)</div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        {sleeves.map((row, i) => (
+                          <InputNumber
+                            key={i}
+                            style={{ width: SLEEVE_COL_W }}
+                            placeholder='"'
+                            min={0}
+                            step={0.5}
+                            value={row.sleeveLength !== '' ? parseFloat(row.sleeveLength) || undefined : undefined}
+                            onChange={(v) => updateSleeve(i, 'sleeveLength', v !== null ? String(v) : '')}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Sleeve Round row (below) */}
+                    <div>
+                      <div style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 4 }}>Sleeve Round (inches)</div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        {sleeves.map((row, i) => (
+                          <InputNumber
+                            key={i}
+                            style={{ width: SLEEVE_COL_W }}
+                            placeholder='"'
+                            min={0}
+                            step={0.5}
+                            value={row.sleeveRound !== '' ? parseFloat(row.sleeveRound) || undefined : undefined}
+                            onChange={(v) => updateSleeve(i, 'sleeveRound', v !== null ? String(v) : '')}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               )}
               <Button
@@ -627,5 +653,4 @@ export default function MeasurementFormPage({ mode }: Props) {
   );
 }
 
-const sleeveThStyle: React.CSSProperties = { padding: '6px 12px', background: '#f5f5f5', border: '1px solid #e8e8e8', fontSize: 12, whiteSpace: 'nowrap' };
-const sleeveTdStyle: React.CSSProperties = { padding: '6px 8px', border: '1px solid #e8e8e8', textAlign: 'center' };
+const SLEEVE_COL_W = 90;

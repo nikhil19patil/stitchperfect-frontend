@@ -26,12 +26,20 @@ function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob 
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', quality));
 }
 
+// Formats a browser can render directly in an <img> (so we can skip re-encoding).
+// HEIC/HEIF from iOS cameras are NOT here: they must be converted to JPEG so the
+// preview renders and the backend (JPEG/PNG/GIF/WebP only) accepts them.
+const RENDERABLE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+
 export async function compressImage(file: File): Promise<File> {
   // Animated GIFs would lose animation via canvas; leave them untouched.
-  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
+  if (file.type === 'image/gif') return file;
 
-  // Already within target size range -> no need to recompress.
-  if (file.size >= MIN_FILE_SIZE && file.size <= MAX_FILE_SIZE) return file;
+  // Already a web-renderable type AND within target size range -> no recompress.
+  // (HEIC/HEIF always fall through to be converted to JPEG below.)
+  if (RENDERABLE_TYPES.includes(file.type) && file.size >= MIN_FILE_SIZE && file.size <= MAX_FILE_SIZE) {
+    return file;
+  }
 
   let bitmap: ImageBitmap;
   try {
@@ -66,8 +74,13 @@ export async function compressImage(file: File): Promise<File> {
     blob = await canvasToBlob(canvas, quality);
   }
 
-  // Fall back to original if compression failed or produced a larger file.
-  if (!blob || blob.size >= file.size) return file;
+  if (!blob) return file; // encoding failed; upload original
+
+  // For web-renderable originals, keep the original if our JPEG isn't smaller.
+  // For non-renderable originals (HEIC/HEIF), ALWAYS use the JPEG — even if larger —
+  // so the preview renders and the backend (JPEG/PNG/GIF/WebP) accepts it.
+  const originalIsRenderable = RENDERABLE_TYPES.includes(file.type);
+  if (originalIsRenderable && blob.size >= file.size) return file;
 
   const newName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
   return new File([blob], newName, { type: 'image/jpeg' });

@@ -108,14 +108,15 @@ export default function WorkEntryModal({ open, mode, entry, workTypes, members, 
             allowClear
             placeholder="Link an order (optional)"
             optionFilterProp="label"
-            options={orders.map((o) => ({
-              value: o.uid,
-              label: o.customerName || o.uid,
-            }))}
+            options={orders.map((o) => {
+              const name = o.customerName || o.uid;
+              const date = o.orderDate ? ` (${dayjs(o.orderDate).format('DD/MM/YYYY')})` : '';
+              return { value: o.uid, label: `${name}${date}` };
+            })}
           />
         </Form.Item>
 
-        {mode === 'add' && (
+        {mode === 'add' && can('work', 'approve') && (
           <Form.Item name="employeeUid" label="Employee">
             <Select
               showSearch
