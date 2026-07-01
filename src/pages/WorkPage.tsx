@@ -82,6 +82,16 @@ export default function WorkPage() {
     });
   }, [entries, year, month, employeeUid]);
 
+  // Managers (edit/delete/approve) get all filters + total; add-only users get
+  // year/month filters + total. Both see the running sum of the filtered entries.
+  const isManager = can('work', 'edit') || can('work', 'delete') || can('work', 'approve');
+  const isAddOnly = can('work', 'add') && !isManager;
+  const showFilters = isManager || isAddOnly;
+  const filteredTotal = useMemo(
+    () => filtered.reduce((sum, e) => sum + (e.amount ?? 0), 0),
+    [filtered]
+  );
+
   const doApprove = async () => {
     if (!approveTarget) return;
     setBusyUid(approveTarget.uid);
@@ -137,36 +147,50 @@ export default function WorkPage() {
         )}
       </div>
 
-      {/* Filters — only for managers/approvers (workers only see their own entries) */}
-      {can('work', 'approve') && (
-        <Space wrap style={{ marginBottom: 16 }}>
-          <Select
-            placeholder="Year"
-            allowClear
-            value={year ?? undefined}
-            onChange={(v) => setYear(v ?? null)}
-            style={{ width: 110 }}
-            options={years.map((y) => ({ value: y, label: String(y) }))}
-          />
-          <Select
-            placeholder="Month"
-            allowClear
-            value={month ?? undefined}
-            onChange={(v) => setMonth(v ?? null)}
-            style={{ width: 120 }}
-            options={MONTHS.map((m, i) => ({ value: i + 1, label: m }))}
-          />
-          <Select
-            placeholder="Employee"
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            value={employeeUid ?? undefined}
-            onChange={(v) => setEmployeeUid(v ?? null)}
-            style={{ width: 180 }}
-            options={members.map((m) => ({ value: m.uid, label: m.name }))}
-          />
-        </Space>
+      {/* Filters — managers get year/month/employee, add-only users get year/month.
+          Both see the running total of the filtered entries below. */}
+      {showFilters && (
+        <div style={{ marginBottom: 16 }}>
+          <Space wrap>
+            <Select
+              placeholder="Year"
+              allowClear
+              value={year ?? undefined}
+              onChange={(v) => setYear(v ?? null)}
+              style={{ width: 110 }}
+              options={years.map((y) => ({ value: y, label: String(y) }))}
+            />
+            <Select
+              placeholder="Month"
+              allowClear
+              value={month ?? undefined}
+              onChange={(v) => setMonth(v ?? null)}
+              style={{ width: 120 }}
+              options={MONTHS.map((m, i) => ({ value: i + 1, label: m }))}
+            />
+            {isManager && (
+              <Select
+                placeholder="Employee"
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                value={employeeUid ?? undefined}
+                onChange={(v) => setEmployeeUid(v ?? null)}
+                style={{ width: 180 }}
+                options={members.map((m) => ({ value: m.uid, label: m.name }))}
+              />
+            )}
+          </Space>
+
+          <div style={{ marginTop: 10 }}>
+            <Text style={{ fontSize: 15 }}>
+              Total:{' '}
+              <Text strong style={{ fontSize: 16, color: colors.primary }}>
+                ₹{filteredTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Text>
+            </Text>
+          </div>
+        </div>
       )}
 
       {loading ? (

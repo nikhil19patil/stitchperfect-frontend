@@ -7,16 +7,21 @@ import {
 import type { DescriptionsProps, CollapseProps, MenuProps } from 'antd';
 import {
   PlusOutlined, EditOutlined, ArrowLeftOutlined, DeleteOutlined, MoreOutlined,
-  WhatsAppOutlined, ShoppingOutlined,
+  WhatsAppOutlined, ShoppingOutlined, FileTextOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { getOrderDetails, getOrderStatuses, updateOrder, deleteOrder } from '../api/orders';
 import type { OrderDetails, OrderItem, OrderStatus } from '../api/orders';
+import { getBillsForOrder, deleteBill } from '../api/bills';
+import type { Bill } from '../api/bills';
 import { MEASUREMENT_MAPPINGS, FIELD_TO_API_KEY } from '../measurementMappings';
 import { colors, statusColor, orderTypeColor } from '../theme';
 import { openWhatsApp } from '../utils/whatsapp';
 import { can } from '../permissions';
 import MaterialsModal from '../components/MaterialsModal';
+import BillFormModal from '../components/BillFormModal';
+import type { BillOrderItem } from '../components/BillFormModal';
+import { generateBillPdf, shareBillPdf } from '../utils/billPdf';
 
 const { Title, Text } = Typography;
 
@@ -107,6 +112,14 @@ export default function OrderDetailPage() {
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [materialsItem, setMaterialsItem] = useState<{ uid: string; label: string } | null>(null);
+  const [bills, setBills] = useState<Bill[]>([]);
+  const [billModal, setBillModal] = useState<{ mode: 'create' | 'edit'; bill?: Bill } | null>(null);
+  const [sharingBillUid, setSharingBillUid] = useState<string | null>(null);
+
+  const loadBills = useCallback(() => {
+    if (!orderUid || !can('bills', 'view')) return;
+    getBillsForOrder(orderUid).then(setBills).catch(() => setBills([]));
+  }, [orderUid]);
 
   const load = useCallback(() => {
     if (!orderUid) return;
@@ -119,8 +132,9 @@ export default function OrderDetailPage() {
 
   useEffect(() => {
     load();
+    loadBills();
     getOrderStatuses().then(setStatuses).catch(() => setStatuses([]));
-  }, [load]);
+  }, [load, loadBills]);
 
   const handleStatusChange = async (statusUid: string) => {
     if (!order || !orderUid) return;
@@ -155,10 +169,52 @@ export default function OrderDetailPage() {
     }
   };
 
+  const handleDeleteBill = async (uid: string) => {
+    try {
+      await deleteBill(uid);
+      message.success('Bill deleted');
+      loadBills();
+    } catch {
+      message.error('Failed to delete bill');
+    }
+  };
+
+  const handleShareBill = async (bill: Bill) => {
+    if (!order) return;
+    setSharingBillUid(bill.uid);
+    try {
+      const blob = await generateBillPdf(bill, {
+        customerName: order.customerName,
+        customerMobile: can('users', 'view') ? order.customerMobile : undefined,
+        orderDate: order.dueDate,
+      });
+      await shareBillPdf(blob, bill, order.customerMobile);
+    } catch {
+      message.error('Failed to generate bill PDF');
+    } finally {
+      setSharingBillUid(null);
+    }
+  };
+
   if (loading) return <div style={{ textAlign: 'center', padding: 60 }}><Spin size="large" /></div>;
   if (!order) return <Empty description="Order not found" style={{ marginTop: 60 }} />;
 
   const currentStatusUid = statuses.find((s) => s.status === order.statusName)?.uid;
+
+  // Billing helpers — bills show the order type only (no order-item nickname/comment)
+  const billOrderItems: BillOrderItem[] = order.orderItems.map((it, idx) => ({
+    uid: it.uid,
+    label: it.orderType?.name ?? `Item ${idx + 1}`,
+  }));
+  const billedItemUids = (excludeBillUid?: string) => {
+    const set = new Set<string>();
+    bills.forEach((b) => {
+      if (b.uid === excludeBillUid) return;
+      b.items.forEach((i) => set.add(i.orderItemUid));
+    });
+    return set;
+  };
+  const allItemsBilled = order.orderItems.length > 0 && billedItemUids().size >= order.orderItems.length;
 
   const collapseItems: CollapseProps['items'] = order.orderItems.map((item, idx) => {
     const tc = orderTypeColor(item.orderType?.name);
@@ -289,6 +345,81 @@ export default function OrderDetailPage() {
         <Collapse accordion items={collapseItems} />
       )}
 
+      {/* ---- Bills ---- */}
+      {can('bills', 'view') && (
+        <div style={{ marginTop: 24 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <Title level={5} style={{ margin: 0 }}>Bills</Title>
+            {can('bills', 'add') && order.orderItems.length > 0 && (
+              <Button
+                type="primary"
+                icon={<FileTextOutlined />}
+                disabled={allItemsBilled}
+                onClick={() => setBillModal({ mode: 'create' })}
+              >
+                Generate Bill
+              </Button>
+            )}
+          </div>
+
+          {bills.length === 0 ? (
+            <Empty description="No bills yet" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {bills.map((bill) => (
+                <Card key={bill.uid} style={{ borderRadius: 12 }} styles={{ body: { padding: 14 } }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div>
+                      <Text strong style={{ fontSize: 15 }}>Bill #{bill.billNumber}</Text>
+                      <Text type="secondary" style={{ fontSize: 12, marginLeft: 10 }}>
+                        {dayjs(bill.createdAt).format('DD MMM YYYY')}
+                      </Text>
+                    </div>
+                    <Text strong style={{ fontSize: 16, color: colors.primary }}>
+                      ₹{bill.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </Text>
+                  </div>
+
+                  <div style={{ marginTop: 8 }}>
+                    {bill.items.map((it) => (
+                      <div key={it.uid} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: colors.textSecondary, padding: '2px 0' }}>
+                        <span>
+                          {it.orderTypeName ?? 'Item'}
+                          {it.remark ? ` — ${it.remark}` : ''}
+                        </span>
+                        <span>₹{it.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
+                    <Button
+                      size="small"
+                      icon={<WhatsAppOutlined />}
+                      style={{ color: colors.whatsapp, borderColor: colors.whatsapp }}
+                      loading={sharingBillUid === bill.uid}
+                      onClick={() => handleShareBill(bill)}
+                    >
+                      Share
+                    </Button>
+                    {can('bills', 'edit') && (
+                      <Button size="small" icon={<EditOutlined />} onClick={() => setBillModal({ mode: 'edit', bill })}>
+                        Edit
+                      </Button>
+                    )}
+                    {can('bills', 'delete') && (
+                      <Popconfirm title="Delete this bill?" okText="Delete" okButtonProps={{ danger: true }} onConfirm={() => handleDeleteBill(bill.uid)}>
+                        <Button size="small" danger icon={<DeleteOutlined />} />
+                      </Popconfirm>
+                    )}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {materialsItem && (
         <MaterialsModal
           open={!!materialsItem}
@@ -298,6 +429,18 @@ export default function OrderDetailPage() {
         />
       )}
 
+      {billModal && orderUid && (
+        <BillFormModal
+          open={!!billModal}
+          mode={billModal.mode}
+          orderUid={orderUid}
+          orderItems={billOrderItems}
+          billedElsewhere={billedItemUids(billModal.bill?.uid)}
+          bill={billModal.bill}
+          onClose={() => setBillModal(null)}
+          onSaved={loadBills}
+        />
+      )}
     </div>
   );
 }

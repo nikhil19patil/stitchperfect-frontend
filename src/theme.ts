@@ -23,7 +23,7 @@ export const STATUS_COLORS: Record<string, string> = {
   in_progress: '#2196F3',
   on_hold: '#FF9800',
   delivered: '#4CAF50',
-  completed: '#4CAF50',
+  completed: '#009688',
   cancelled: '#F44336',
 };
 

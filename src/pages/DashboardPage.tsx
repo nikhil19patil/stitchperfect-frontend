@@ -16,6 +16,7 @@ const STATUS_CARD: { key: string; label: string; color: string }[] = [
   { key: 'in_progress', label: 'In Progress', color: '#F59E0B' },
   { key: 'on_hold', label: 'On Hold', color: '#8B5CF6' },
   { key: 'delivered', label: 'Delivered', color: '#10B981' },
+  { key: 'completed', label: 'Completed', color: '#009688' },
 ];
 
 // Navigation tile, mirroring the Android dashboard quick-action cards.
