@@ -3,8 +3,7 @@ import apiClient from './client';
 export interface BillItem {
   uid: string;
   orderItemUid: string;
-  orderTypeName: string | null;
-  nickname: string | null;
+  name: string;
   remark: string | null;
   price: number;
 }
@@ -21,6 +20,7 @@ export interface Bill {
 
 export interface BillItemInput {
   orderItemUid: string;
+  name: string | null;
   remark: string | null;
   price: number;
 }

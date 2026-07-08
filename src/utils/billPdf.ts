@@ -128,7 +128,7 @@ export async function generateBillPdf(bill: Bill, meta: BillPdfMeta): Promise<Bl
     head: [['#', 'Item', 'Comment', 'Amount']],
     body: bill.items.map((it, idx) => [
       String(idx + 1),
-      it.orderTypeName ?? 'Item',
+      it.name,
       it.remark ?? '',
       rupee(it.price),
     ]),

@@ -206,15 +206,6 @@ export default function OrderDetailPage() {
     uid: it.uid,
     label: it.orderType?.name ?? `Item ${idx + 1}`,
   }));
-  const billedItemUids = (excludeBillUid?: string) => {
-    const set = new Set<string>();
-    bills.forEach((b) => {
-      if (b.uid === excludeBillUid) return;
-      b.items.forEach((i) => set.add(i.orderItemUid));
-    });
-    return set;
-  };
-  const allItemsBilled = order.orderItems.length > 0 && billedItemUids().size >= order.orderItems.length;
 
   const collapseItems: CollapseProps['items'] = order.orderItems.map((item, idx) => {
     const tc = orderTypeColor(item.orderType?.name);
@@ -354,7 +345,6 @@ export default function OrderDetailPage() {
               <Button
                 type="primary"
                 icon={<FileTextOutlined />}
-                disabled={allItemsBilled}
                 onClick={() => setBillModal({ mode: 'create' })}
               >
                 Generate Bill
@@ -384,7 +374,7 @@ export default function OrderDetailPage() {
                     {bill.items.map((it) => (
                       <div key={it.uid} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: colors.textSecondary, padding: '2px 0' }}>
                         <span>
-                          {it.orderTypeName ?? 'Item'}
+                          {it.name}
                           {it.remark ? ` — ${it.remark}` : ''}
                         </span>
                         <span>₹{it.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
@@ -435,7 +425,6 @@ export default function OrderDetailPage() {
           mode={billModal.mode}
           orderUid={orderUid}
           orderItems={billOrderItems}
-          billedElsewhere={billedItemUids(billModal.bill?.uid)}
           bill={billModal.bill}
           onClose={() => setBillModal(null)}
           onSaved={loadBills}

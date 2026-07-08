@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Checkbox, Input, InputNumber, Typography, App, Empty } from 'antd';
+import { Modal, Checkbox, Input, InputNumber, Typography, Button, App, Empty } from 'antd';
+import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { createBill, updateBill } from '../api/bills';
 import type { Bill, BillItemInput } from '../api/bills';
 import { colors } from '../theme';
@@ -11,8 +12,11 @@ export interface BillOrderItem {
   label: string;
 }
 
-interface RowState {
+interface Line {
+  key: string;
+  orderItemUid: string;
   checked: boolean;
+  name: string;
   remark: string;
   price: number | null;
 }
@@ -21,59 +25,81 @@ interface Props {
   open: boolean;
   mode: 'create' | 'edit';
   orderUid: string;
-  /** All order items in this order, with a display label. */
+  /** All order items in this order (used to seed lines + anchor generic ones). */
   orderItems: BillOrderItem[];
-  /** Order-item uids already part of OTHER bills (excluded from selection). */
-  billedElsewhere: Set<string>;
   /** The bill being edited (edit mode only). */
   bill?: Bill | null;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export default function BillFormModal({ open, mode, orderUid, orderItems, billedElsewhere, bill, onClose, onSaved }: Props) {
+let keySeq = 0;
+const nextKey = () => `line-${keySeq++}`;
+
+export default function BillFormModal({ open, mode, orderUid, orderItems, bill, onClose, onSaved }: Props) {
   const { message } = App.useApp();
-  const [rows, setRows] = useState<Record<string, RowState>>({});
+  const [lines, setLines] = useState<Line[]>([]);
   const [saving, setSaving] = useState(false);
 
-  // Candidate items: everything not billed elsewhere (current bill's items are allowed in edit).
-  const candidates = useMemo(
-    () => orderItems.filter((i) => !billedElsewhere.has(i.uid)),
-    [orderItems, billedElsewhere]
-  );
+  const anchorUid = orderItems[0]?.uid ?? '';
 
   useEffect(() => {
     if (!open) return;
-    const byOrderItem = new Map((bill?.items ?? []).map((it) => [it.orderItemUid, it]));
-    const initial: Record<string, RowState> = {};
-    candidates.forEach((c) => {
-      const existing = byOrderItem.get(c.uid);
-      initial[c.uid] = existing
-        ? { checked: true, remark: existing.remark ?? '', price: existing.price }
-        : { checked: false, remark: '', price: null };
-    });
-    setRows(initial);
-  }, [open, bill, candidates]);
+    if (mode === 'edit' && bill) {
+      // Load the bill's existing lines.
+      setLines(
+        bill.items.map((it) => ({
+          key: nextKey(),
+          orderItemUid: it.orderItemUid,
+          checked: true,
+          name: it.name,
+          remark: it.remark ?? '',
+          price: it.price,
+        }))
+      );
+    } else {
+      // Seed one line per order item (unchecked), name defaults to the order type.
+      setLines(
+        orderItems.map((oi) => ({
+          key: nextKey(),
+          orderItemUid: oi.uid,
+          checked: false,
+          name: oi.label,
+          remark: '',
+          price: null,
+        }))
+      );
+    }
+  }, [open, mode, bill, orderItems]);
 
-  const update = (uid: string, patch: Partial<RowState>) =>
-    setRows((prev) => ({ ...prev, [uid]: { ...prev[uid], ...patch } }));
+  const update = (key: string, patch: Partial<Line>) =>
+    setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+
+  const addItem = () =>
+    setLines((prev) => [
+      ...prev,
+      { key: nextKey(), orderItemUid: anchorUid, checked: true, name: '', remark: '', price: null },
+    ]);
+
+  const removeLine = (key: string) => setLines((prev) => prev.filter((l) => l.key !== key));
 
   const total = useMemo(
-    () => Object.values(rows).reduce((sum, r) => sum + (r.checked ? r.price ?? 0 : 0), 0),
-    [rows]
+    () => lines.reduce((sum, l) => sum + (l.checked ? l.price ?? 0 : 0), 0),
+    [lines]
   );
 
   const handleSave = async () => {
-    const items: BillItemInput[] = candidates
-      .filter((c) => rows[c.uid]?.checked)
-      .map((c) => ({
-        orderItemUid: c.uid,
-        remark: rows[c.uid].remark.trim() || null,
-        price: rows[c.uid].price ?? 0,
+    const items: BillItemInput[] = lines
+      .filter((l) => l.checked)
+      .map((l) => ({
+        orderItemUid: l.orderItemUid || anchorUid,
+        name: l.name.trim() || 'Item',
+        remark: l.remark.trim() || null,
+        price: l.price ?? 0,
       }));
 
     if (items.length === 0) {
-      message.error('Select at least one item to bill');
+      message.error('Add at least one item to bill');
       return;
     }
 
@@ -104,58 +130,65 @@ export default function BillFormModal({ open, mode, orderUid, orderItems, billed
       onOk={handleSave}
       okText={mode === 'create' ? 'Generate' : 'Save'}
       confirmLoading={saving}
-      width={640}
+      width={680}
       destroyOnClose
     >
-      {candidates.length === 0 ? (
-        <Empty description="All order items are already billed" />
+      {orderItems.length === 0 ? (
+        <Empty description="This order has no items" />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {candidates.map((c) => {
-            const row = rows[c.uid];
-            if (!row) return null;
-            return (
-              <div
-                key={c.uid}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
-                  flexWrap: 'wrap',
-                  padding: 10,
-                  border: '1px solid #f0f0f0',
-                  borderRadius: 10,
-                  background: row.checked ? '#F0FBF9' : '#fff',
-                }}
-              >
-                <Checkbox checked={row.checked} onChange={(e) => update(c.uid, { checked: e.target.checked })} />
-                <Text style={{ flex: 1, minWidth: 110, fontWeight: 500 }}>{c.label}</Text>
-                <Input
-                  placeholder="Comment (optional)"
-                  value={row.remark}
-                  onChange={(e) => update(c.uid, { remark: e.target.value })}
-                  style={{ width: 180 }}
-                  disabled={!row.checked}
-                />
-                <InputNumber
-                  placeholder="Price"
-                  prefix="₹"
-                  min={0}
-                  value={row.price ?? undefined}
-                  onChange={(v) => update(c.uid, { price: v })}
-                  style={{ width: 120 }}
-                  disabled={!row.checked}
-                />
-              </div>
-            );
-          })}
+          {lines.map((l) => (
+            <div
+              key={l.key}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+                padding: 8,
+                border: '1px solid #f0f0f0',
+                borderRadius: 10,
+                background: l.checked ? '#F0FBF9' : '#fff',
+              }}
+            >
+              <Checkbox checked={l.checked} onChange={(e) => update(l.key, { checked: e.target.checked })} />
+              <Input
+                placeholder="Item name"
+                value={l.name}
+                onChange={(e) => update(l.key, { name: e.target.value })}
+                style={{ width: 150 }}
+                disabled={!l.checked}
+              />
+              <Input
+                placeholder="Comment (optional)"
+                value={l.remark}
+                onChange={(e) => update(l.key, { remark: e.target.value })}
+                style={{ flex: 1, minWidth: 130 }}
+                disabled={!l.checked}
+              />
+              <InputNumber
+                placeholder="Price"
+                prefix="₹"
+                min={0}
+                value={l.price ?? undefined}
+                onChange={(v) => update(l.key, { price: v })}
+                style={{ width: 110 }}
+                disabled={!l.checked}
+              />
+              <Button size="small" danger type="text" icon={<DeleteOutlined />} onClick={() => removeLine(l.key)} />
+            </div>
+          ))}
+
+          <Button type="dashed" icon={<PlusOutlined />} onClick={addItem} block>
+            Add item
+          </Button>
 
           <div
             style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              marginTop: 6,
+              marginTop: 2,
               paddingTop: 12,
               borderTop: '2px solid #eee',
             }}
