@@ -3,7 +3,7 @@ import {
   Card, Table, Select, Button, Space, Tag, Typography, message, Popconfirm,
   Tooltip, Empty, Modal, Form, Input,
 } from 'antd'
-import { UserOutlined, PlusOutlined, DeleteOutlined, LockOutlined } from '@ant-design/icons'
+import { UserOutlined, PlusOutlined, DeleteOutlined, LockOutlined, SearchOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import { getAllUsers, resetUserPassword } from '../api/users'
 import { getRoles, getRolesForUser, assignRoleToUser, removeRoleFromUser } from '../api/roles'
@@ -23,6 +23,7 @@ export const UsersPage: React.FC = () => {
   const [loading, setLoading] = useState(false)
   const [assigningUid, setAssigningUid] = useState<string | null>(null)
   const [selectedRole, setSelectedRole] = useState<Record<string, string>>({})
+  const [search, setSearch] = useState('')
 
   // Reset password modal state
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null)
@@ -101,6 +102,23 @@ export const UsersPage: React.FC = () => {
     }
   }
 
+  // Assigned role names, sorted + joined — used for both display sort and grouping.
+  const roleNamesOf = (record: UserRow) =>
+    record.assignments
+      .map((a) => roles.find((r) => r.uid === a.roleUid)?.name ?? a.roleUid)
+      .sort((x, y) => x.localeCompare(y))
+      .join(', ')
+      .toLowerCase()
+
+  const q = search.trim().toLowerCase()
+  const filteredUsers = q
+    ? users.filter(
+        (u) =>
+          u.name.toLowerCase().includes(q) ||
+          (u.mobile ?? '').toLowerCase().includes(q)
+      )
+    : users
+
   const columns: ColumnsType<UserRow> = [
     {
       title: 'User',
@@ -132,6 +150,7 @@ export const UsersPage: React.FC = () => {
     },
     {
       title: 'Assigned Roles',
+      sorter: (a, b) => roleNamesOf(a).localeCompare(roleNamesOf(b)),
       render: (_, record) => {
         if (record.assignments.length === 0) {
           return <Text type="secondary">No roles assigned</Text>
@@ -232,16 +251,25 @@ export const UsersPage: React.FC = () => {
       </div>
 
       <Card>
+        <Input
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="Search by name or mobile…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ maxWidth: 320, marginBottom: 16 }}
+        />
         {users.length === 0 && !loading ? (
           <Empty description="No users found" />
         ) : (
           <Table
             columns={columns}
-            dataSource={users}
+            dataSource={filteredUsers}
             rowKey="uid"
             loading={loading}
             pagination={{ pageSize: 20 }}
             scroll={{ x: 900 }}
+            locale={{ emptyText: q ? 'No users match your search' : 'No users found' }}
           />
         )}
       </Card>
