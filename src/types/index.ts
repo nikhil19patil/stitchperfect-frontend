@@ -8,6 +8,10 @@ export interface UserResponse {
   address?: string
   reference?: string
   status: string
+  isSuperAdmin?: boolean
+  // Set by /users/all (boutique user list): what this person is today.
+  isCustomer?: boolean
+  canLogIn?: boolean
 }
 
 export interface LoginResponse {
@@ -16,11 +20,21 @@ export interface LoginResponse {
   message: string
 }
 
+export interface SuperAdmin {
+  uid: string
+  name: string
+  mobile: string
+  email?: string
+  status: string
+  isSelf: boolean
+}
+
 export interface Boutique {
   id: number
   uid: string
   name: string
   status: string
+  logoUrl?: string | null
 }
 
 export interface Permission {
@@ -50,6 +64,7 @@ export type Feature =
   | 'boutique-settings'
   | 'work'
   | 'bills'
+  | 'self'
 
 export type Action = 'view' | 'add' | 'edit' | 'delete' | 'approve'
 
@@ -72,6 +87,18 @@ export const FEATURES: FeatureDefinition[] = [
 
 export const ALL_ACTIONS: Action[] = ['view', 'add', 'edit', 'delete', 'approve']
 
+/**
+ * `self` is a RESTRICTING permission, not another feature: a role holding it sees only
+ * the holder's own orders, bills and measurements. It is kept out of FEATURES so the
+ * matrix's row/column "select all" shortcuts can never grant it by accident — the
+ * backend rejects a role that mixes it with boutique-wide permissions anyway.
+ */
+export const SELF_FEATURE: Feature = 'self'
+export const SELF_PERMISSION: Permission = { feature: 'self', action: 'view' }
+
+export const isSelfOnlyRole = (permissions: Permission[]): boolean =>
+  permissions.some((p) => p.feature === SELF_FEATURE)
+
 export interface WorkType {
   uid: string
   name: string
@@ -86,4 +113,5 @@ export interface AuthState {
   userName: string
   boutiqueUid: string
   boutiqueName: string
+  isSuperAdmin: boolean
 }

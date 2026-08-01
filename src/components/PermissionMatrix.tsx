@@ -1,7 +1,10 @@
-import { Table, Checkbox } from 'antd'
+import { Table, Checkbox, Alert, Card, Typography, Space } from 'antd'
+import { UserOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import { FEATURES, ALL_ACTIONS } from '../types'
+import { FEATURES, ALL_ACTIONS, SELF_FEATURE, SELF_PERMISSION, isSelfOnlyRole } from '../types'
 import type { Permission, Action } from '../types'
+
+const { Text } = Typography
 
 interface Props {
   permissions: Permission[]
@@ -10,8 +13,21 @@ interface Props {
 }
 
 export const PermissionMatrix: React.FC<Props> = ({ permissions, onChange, readonly = false }) => {
+  const selfOnly = isSelfOnlyRole(permissions)
   const hasPermission = (feature: string, action: string) =>
     permissions.some((p) => p.feature === feature && p.action === action)
+
+  /**
+   * "Own records only" is exclusive: turning it on clears everything else, and ticking
+   * any boutique-wide box turns it off. The two express opposite intents and the server
+   * refuses a role that holds both, so the UI never lets you build one.
+   */
+  const toggleSelfOnly = () => {
+    if (readonly) return
+    onChange(selfOnly ? [] : [SELF_PERMISSION])
+  }
+
+  const withoutSelf = (perms: Permission[]) => perms.filter((p) => p.feature !== SELF_FEATURE)
 
   const toggle = (feature: string, action: Action) => {
     if (readonly) return
@@ -19,7 +35,7 @@ export const PermissionMatrix: React.FC<Props> = ({ permissions, onChange, reado
     if (exists) {
       onChange(permissions.filter((p) => !(p.feature === feature && p.action === action)))
     } else {
-      onChange([...permissions, { feature: feature as any, action }])
+      onChange([...withoutSelf(permissions), { feature: feature as any, action }])
     }
   }
 
@@ -30,7 +46,7 @@ export const PermissionMatrix: React.FC<Props> = ({ permissions, onChange, reado
     if (allChecked) {
       onChange(filtered)
     } else {
-      onChange([...filtered, ...actions.map((a) => ({ feature: feature as any, action: a }))])
+      onChange([...withoutSelf(filtered), ...actions.map((a) => ({ feature: feature as any, action: a }))])
     }
   }
 
@@ -44,7 +60,7 @@ export const PermissionMatrix: React.FC<Props> = ({ permissions, onChange, reado
       const toAdd = applicableFeatures
         .filter((f) => !hasPermission(f.key, action))
         .map((f) => ({ feature: f.key, action }))
-      onChange([...permissions, ...toAdd])
+      onChange([...withoutSelf(permissions), ...toAdd])
     }
   }
 
@@ -99,16 +115,41 @@ export const PermissionMatrix: React.FC<Props> = ({ permissions, onChange, reado
   ]
 
   return (
-    <div style={{ overflowX: 'auto' }}>
-      <Table
-        columns={columns}
-        dataSource={FEATURES}
-        rowKey="key"
-        pagination={false}
-        size="small"
-        bordered
-        style={{ background: '#fff', minWidth: 480 }}
-      />
-    </div>
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Card size="small" style={{ background: selfOnly ? '#f6ffed' : undefined }}>
+        <Checkbox checked={selfOnly} onChange={toggleSelfOnly} disabled={readonly}>
+          <Space size={6}>
+            <UserOutlined />
+            <strong>Own records only</strong>
+          </Space>
+        </Checkbox>
+        <div style={{ marginLeft: 24, marginTop: 4 }}>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            For customers. They can sign in and see their own orders, bills and measurements —
+            nothing belonging to anyone else, and nothing they can change.
+          </Text>
+        </div>
+        {selfOnly && (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginTop: 12 }}
+            message="This role is limited to the person's own records, so the permissions below don't apply. Untick it to grant boutique-wide access instead."
+          />
+        )}
+      </Card>
+
+      <div style={{ overflowX: 'auto', opacity: selfOnly ? 0.45 : 1 }}>
+        <Table
+          columns={columns}
+          dataSource={FEATURES}
+          rowKey="key"
+          pagination={false}
+          size="small"
+          bordered
+          style={{ background: '#fff', minWidth: 480 }}
+        />
+      </div>
+    </Space>
   )
 }

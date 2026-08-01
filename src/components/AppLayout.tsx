@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Layout, Menu, Button, Space, Typography, Tag, Drawer, Grid } from 'antd'
+import { useEffect, useState } from 'react'
+import { Layout, Menu, Button, Space, Typography, Tag, Drawer, Grid, Select } from 'antd'
 import {
   SafetyCertificateOutlined,
   TeamOutlined,
@@ -7,9 +7,15 @@ import {
   ShopOutlined,
   MenuOutlined,
   ScissorOutlined,
+  AppstoreAddOutlined,
+  CrownOutlined,
+  SettingOutlined,
 } from '@ant-design/icons'
 import { useNavigate, useLocation, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { getAdminBoutiques, getCurrentBoutique } from '../api/boutiques'
+import { SetYourNameModal } from './SetYourNameModal'
+import type { Boutique } from '../types'
 
 const { Sider, Header, Content } = Layout
 const { Text } = Typography
@@ -20,10 +26,26 @@ const SIDER_WIDTH = 220
 export const AppLayout: React.FC = () => {
   const navigate = useNavigate()
   const location = useLocation()
-  const { auth, logout } = useAuth()
+  const { auth, logout, switchBoutique } = useAuth()
   const screens = useBreakpoint()
   const isMobile = !screens.md
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [boutiques, setBoutiques] = useState<Boutique[]>([])
+  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    // The boutique's own logo replaces the default branding in the sidebar.
+    getCurrentBoutique()
+      .then((b) => setLogoUrl(b.logoUrl ?? null))
+      .catch(() => setLogoUrl(null))
+  }, [auth?.boutiqueUid])
+
+  useEffect(() => {
+    // Only boutiques this user can administer — see getAdminBoutiques.
+    getAdminBoutiques()
+      .then((list) => setBoutiques(list.filter((b) => b.uid)))
+      .catch(() => setBoutiques([]))
+  }, [])
 
   const menuItems = [
     {
@@ -41,6 +63,25 @@ export const AppLayout: React.FC = () => {
       icon: <ScissorOutlined />,
       label: 'Work Types',
     },
+    {
+      key: '/settings',
+      icon: <SettingOutlined />,
+      label: 'Boutique Settings',
+    },
+    ...(auth?.isSuperAdmin
+      ? [
+          {
+            key: '/boutiques',
+            icon: <AppstoreAddOutlined />,
+            label: 'Boutiques',
+          },
+          {
+            key: '/super-admins',
+            icon: <CrownOutlined />,
+            label: 'Super Admins',
+          },
+        ]
+      : []),
   ]
 
   const selectedKey = menuItems.find((item) => location.pathname.startsWith(item.key))?.key ?? '/roles'
@@ -58,7 +99,18 @@ export const AppLayout: React.FC = () => {
   const sidebarContent = (
     <>
       <div style={{ padding: '20px 16px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-        <Text strong style={{ color: '#fff', fontSize: 16 }}>NDS Admin</Text>
+        {logoUrl ? (
+          <img
+            src={logoUrl}
+            alt={auth?.boutiqueName ?? 'Boutique logo'}
+            style={{ maxWidth: '100%', maxHeight: 56, objectFit: 'contain', display: 'block', marginBottom: 6 }}
+          />
+        ) : (
+          // No logo uploaded — the boutique's name stands in for it.
+          <Text strong style={{ color: '#fff', fontSize: 16, display: 'block', lineHeight: 1.3 }}>
+            {auth?.boutiqueName || 'NDS Admin'}
+          </Text>
+        )}
         <div style={{ marginTop: 6 }}>
           <ShopOutlined style={{ color: '#aaa', marginRight: 6 }} />
           <Text style={{ color: '#aaa', fontSize: 12 }}>{auth?.boutiqueName}</Text>
@@ -118,8 +170,23 @@ export const AppLayout: React.FC = () => {
             <div />
           )}
           <Space>
-            <Text type="secondary" style={{ fontSize: 13 }}>{auth?.userName}</Text>
-            <Tag color="blue">Admin</Tag>
+            {boutiques.length > 1 && (
+              <Select
+                size="small"
+                value={auth?.boutiqueUid}
+                style={{ minWidth: isMobile ? 140 : 200 }}
+                suffixIcon={<ShopOutlined />}
+                options={boutiques.map((b) => ({ value: b.uid, label: b.name }))}
+                onChange={(uid) => {
+                  const b = boutiques.find((x) => x.uid === uid)
+                  if (b && b.uid !== auth?.boutiqueUid) switchBoutique(b)
+                }}
+              />
+            )}
+            {!isMobile && <Text type="secondary" style={{ fontSize: 13 }}>{auth?.userName || 'Your account'}</Text>}
+            <Tag color={auth?.isSuperAdmin ? 'purple' : 'blue'}>
+              {auth?.isSuperAdmin ? 'Super Admin' : 'Admin'}
+            </Tag>
             <Button icon={<LogoutOutlined />} onClick={handleLogout} type="text" size="small">
               {!isMobile && 'Logout'}
             </Button>
@@ -129,6 +196,7 @@ export const AppLayout: React.FC = () => {
         <Content style={{ padding: isMobile ? 12 : 24, background: '#f5f5f5', minHeight: 'calc(100vh - 64px)' }}>
           <Outlet />
         </Content>
+        <SetYourNameModal />
       </Layout>
     </Layout>
   )

@@ -20,11 +20,15 @@ apiClient.interceptors.request.use((config) => {
   return config
 })
 
-// Redirect to login on 401
+// Redirect to login on 401 — except when the sign-in request itself is what failed.
+// There a 401 means "wrong password" and belongs to the login page; redirecting would
+// reload it and destroy the error before anyone could read it.
+const isSignInRequest = (url?: string) => !!url && url.includes('/users/login')
+
 apiClient.interceptors.response.use(
   (res) => res,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !isSignInRequest(error.config?.url)) {
       localStorage.clear()
       window.location.href = '/login'
     }

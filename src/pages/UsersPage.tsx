@@ -5,7 +5,7 @@ import {
 } from 'antd'
 import { UserOutlined, PlusOutlined, DeleteOutlined, LockOutlined, SearchOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import { getAllUsers, resetUserPassword } from '../api/users'
+import { getAllUsers, resetUserPassword, createStaff, addExistingStaff, removeFromBoutique } from '../api/users'
 import { getRoles, getRolesForUser, assignRoleToUser, removeRoleFromUser } from '../api/roles'
 import { useAuth } from '../context/AuthContext'
 import type { UserResponse, Role, RoleUser } from '../types'
@@ -29,6 +29,16 @@ export const UsersPage: React.FC = () => {
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null)
   const [resetLoading, setResetLoading] = useState(false)
   const [resetForm] = Form.useForm()
+
+  // Add-user modal state
+  const [addOpen, setAddOpen] = useState(false)
+  const [addLoading, setAddLoading] = useState(false)
+  const [addForm] = Form.useForm()
+
+  // Add-existing-user modal state
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [linkLoading, setLinkLoading] = useState(false)
+  const [linkForm] = Form.useForm()
 
   const fetchData = async () => {
     if (!auth?.boutiqueUid) return
@@ -85,6 +95,57 @@ export const UsersPage: React.FC = () => {
     }
   }
 
+  const handleAddUser = async () => {
+    try {
+      const values = await addForm.validateFields()
+      setAddLoading(true)
+      const res = await createStaff({
+        name: values.name.trim(),
+        mobile: values.mobile.trim(),
+        password: values.password || undefined,
+        email: values.email?.trim() || undefined,
+        roleUid: values.roleUid,
+      })
+      // The server says whether it created a new account or reused an existing person.
+      message.success(res?.message ?? `${values.name.trim()} added to ${auth?.boutiqueName}`)
+      setAddOpen(false)
+      addForm.resetFields()
+      fetchData()
+    } catch (err: any) {
+      if (err?.errorFields) return
+      message.error(err.response?.data?.message ?? 'Failed to add user')
+    } finally {
+      setAddLoading(false)
+    }
+  }
+
+  const handleAddExisting = async () => {
+    try {
+      const values = await linkForm.validateFields()
+      setLinkLoading(true)
+      const res = await addExistingStaff(values.mobile.trim(), values.roleUid || undefined)
+      message.success(res?.message ?? 'User added to this boutique')
+      setLinkOpen(false)
+      linkForm.resetFields()
+      fetchData()
+    } catch (err: any) {
+      if (err?.errorFields) return
+      message.error(err.response?.data?.message ?? 'Failed to add user')
+    } finally {
+      setLinkLoading(false)
+    }
+  }
+
+  const handleRemoveFromBoutique = async (record: UserRow) => {
+    try {
+      await removeFromBoutique(record.uid)
+      message.success(`${record.name} removed from ${auth?.boutiqueName}`)
+      fetchData()
+    } catch (err: any) {
+      message.error(err.response?.data?.message ?? 'Failed to remove from boutique')
+    }
+  }
+
   const handleResetPassword = async () => {
     if (!resetTarget) return
     try {
@@ -124,9 +185,22 @@ export const UsersPage: React.FC = () => {
       title: 'User',
       render: (_, record) => (
         <Space>
-          <UserOutlined style={{ color: '#1677ff' }} />
+          <UserOutlined style={{ color: record.canLogIn ? '#1677ff' : '#bbb' }} />
           <div>
-            <div><strong>{record.name}</strong></div>
+            <div>
+              <strong>{record.name}</strong>
+              {record.isSuperAdmin && (
+                <Tooltip title="Super admins reach every boutique regardless of the roles below.">
+                  <Tag color="purple" style={{ marginLeft: 8 }}>Super Admin</Tag>
+                </Tooltip>
+              )}
+              {record.isCustomer && !record.isSuperAdmin && <Tag style={{ marginLeft: 8 }}>Customer</Tag>}
+              {!record.canLogIn && (
+                <Tooltip title="No password set — they cannot sign in yet. Use Reset Password to give them one.">
+                  <Tag color="orange">No login</Tag>
+                </Tooltip>
+              )}
+            </div>
             <Text type="secondary" style={{ fontSize: 12 }}>{record.mobile}</Text>
             {record.email && (
               <div><Text type="secondary" style={{ fontSize: 11 }}>{record.email}</Text></div>
@@ -153,7 +227,13 @@ export const UsersPage: React.FC = () => {
       sorter: (a, b) => roleNamesOf(a).localeCompare(roleNamesOf(b)),
       render: (_, record) => {
         if (record.assignments.length === 0) {
-          return <Text type="secondary">No roles assigned</Text>
+          return record.isSuperAdmin ? (
+            <Text type="secondary">
+              No roles here — <Text type="secondary" strong>full access as super admin</Text>
+            </Text>
+          ) : (
+            <Text type="secondary">No roles assigned</Text>
+          )
         }
         return (
           <Space wrap>
@@ -170,6 +250,11 @@ export const UsersPage: React.FC = () => {
                     {role?.name ?? a.roleUid}
                     <Popconfirm
                       title={`Remove role "${role?.name}"?`}
+                      description={
+                        record.isSuperAdmin
+                          ? 'They are a super admin, so they keep full access to this boutique either way. Revoke super admin to remove it.'
+                          : undefined
+                      }
                       onConfirm={() => handleRemove(record.uid, a.roleUid, role?.name ?? '')}
                       okText="Remove"
                       okType="danger"
@@ -225,29 +310,65 @@ export const UsersPage: React.FC = () => {
     },
     {
       title: 'Actions',
-      width: 140,
+      width: 260,
       render: (_, record) => (
-        <Tooltip title="Set a new password for this user">
-          <Button
-            size="small"
-            icon={<LockOutlined />}
-            onClick={() => {
-              setResetTarget(record)
-              resetForm.resetFields()
-            }}
+        <Space wrap>
+          <Tooltip title="Set a new password for this user">
+            <Button
+              size="small"
+              icon={<LockOutlined />}
+              onClick={() => {
+                setResetTarget(record)
+                resetForm.resetFields()
+              }}
+            >
+              Reset Password
+            </Button>
+          </Tooltip>
+          <Popconfirm
+            title={`Remove ${record.name} from ${auth?.boutiqueName}?`}
+            description={
+              record.isSuperAdmin
+                ? 'They will no longer be listed here, but as a super admin they still reach every boutique. Revoke super admin to change that.'
+                : 'They lose their roles and disappear from this boutique. Their account and past orders are kept, and you can add them back by mobile.'
+            }
+            okText="Remove"
+            okType="danger"
+            onConfirm={() => handleRemoveFromBoutique(record)}
           >
-            Reset Password
-          </Button>
-        </Tooltip>
+            <Button size="small" danger icon={<DeleteOutlined />}>Remove</Button>
+          </Popconfirm>
+        </Space>
       ),
     },
   ]
 
   return (
     <>
-      <div style={{ marginBottom: 16 }}>
-        <Title level={4} style={{ margin: 0 }}>Users</Title>
-        <Text type="secondary">{auth?.boutiqueName} — manage users, assign roles, and reset passwords</Text>
+      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div>
+          <Title level={4} style={{ margin: 0 }}>Users</Title>
+          <Text type="secondary">
+            {auth?.boutiqueName} — everyone in this boutique. Assign a role and set a password to turn a customer into staff.
+          </Text>
+        </div>
+        <Space wrap>
+          <Button
+            icon={<UserOutlined />}
+            disabled={roles.length === 0}
+            onClick={() => { linkForm.resetFields(); setLinkOpen(true) }}
+          >
+            Add Existing User
+          </Button>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            disabled={roles.length === 0}
+            onClick={() => { addForm.resetFields(); setAddOpen(true) }}
+          >
+            Add User
+          </Button>
+        </Space>
       </div>
 
       <Card>
@@ -273,6 +394,97 @@ export const UsersPage: React.FC = () => {
           />
         )}
       </Card>
+
+      {/* Add Existing User Modal */}
+      <Modal
+        title={<Space><UserOutlined /><span>Add Existing User</span></Space>}
+        open={linkOpen}
+        onOk={handleAddExisting}
+        onCancel={() => { setLinkOpen(false); linkForm.resetFields() }}
+        confirmLoading={linkLoading}
+        okText="Add to Boutique"
+        destroyOnClose
+      >
+        <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+          For someone who already exists in the system — a customer or staff member of
+          another boutique. Their existing account is reused, never duplicated, so they
+          keep one login and pick a boutique when they sign in. Leave the role empty to
+          add them as a customer only.
+        </Text>
+        <Form form={linkForm} layout="vertical">
+          <Form.Item
+            name="mobile"
+            label="Mobile Number"
+            rules={[
+              { required: true, message: 'Enter their mobile number' },
+              { pattern: /^[0-9]{10}$/, message: 'Must be exactly 10 digits' },
+            ]}
+          >
+            <Input placeholder="10-digit mobile" maxLength={10} autoFocus />
+          </Form.Item>
+          <Form.Item
+            name="roleUid"
+            label="Role in this boutique"
+            extra="Optional — leave empty to add them as a customer with no access"
+          >
+            <Select
+              allowClear
+              placeholder="No role (customer only)"
+              options={roles.map((r) => ({ value: r.uid, label: r.name }))}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Add User Modal */}
+      <Modal
+        title={<Space><UserOutlined /><span>Add User to {auth?.boutiqueName}</span></Space>}
+        open={addOpen}
+        onOk={handleAddUser}
+        onCancel={() => { setAddOpen(false); addForm.resetFields() }}
+        confirmLoading={addLoading}
+        okText="Add User"
+        destroyOnClose
+      >
+        <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+          Creates a login for this boutique's team. They sign in with their mobile
+          number. If that number already belongs to someone — for example a person who
+          works at another boutique — they are added here instead of being duplicated,
+          and keep their existing password.
+        </Text>
+        <Form form={addForm} layout="vertical">
+          <Form.Item name="name" label="Name" rules={[{ required: true, message: 'Enter a name' }]}>
+            <Input placeholder="e.g. Priya Sharma" autoFocus />
+          </Form.Item>
+          <Form.Item
+            name="mobile"
+            label="Mobile Number"
+            rules={[
+              { required: true, message: 'Enter a mobile number' },
+              { pattern: /^[0-9]{10}$/, message: 'Must be exactly 10 digits' },
+            ]}
+          >
+            <Input placeholder="10-digit mobile — used to log in" maxLength={10} />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            label="Password"
+            extra="Only needed for someone new. If this number already has an account, they keep the password they already use."
+            rules={[{ min: 6, message: 'At least 6 characters' }]}
+          >
+            <Input.Password placeholder="Minimum 6 characters" />
+          </Form.Item>
+          <Form.Item name="email" label="Email (optional)">
+            <Input placeholder="name@example.com" />
+          </Form.Item>
+          <Form.Item name="roleUid" label="Role" rules={[{ required: true, message: 'Select a role' }]}>
+            <Select
+              placeholder="Select a role"
+              options={roles.map((r) => ({ value: r.uid, label: r.name }))}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       {/* Reset Password Modal */}
       <Modal

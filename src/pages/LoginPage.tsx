@@ -3,7 +3,7 @@ import { Card, Form, Input, Button, Typography, Alert, Select } from 'antd'
 import { UserOutlined, LockOutlined, ShopOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import { login } from '../api/auth'
-import { getAccessibleBoutiques } from '../api/boutiques'
+import { getAdminBoutiques, getMyBoutiquesIncludingInactive } from '../api/boutiques'
 import { useAuth } from '../context/AuthContext'
 import type { Boutique } from '../types'
 
@@ -16,9 +16,24 @@ export const LoginPage: React.FC = () => {
 
   const [step, setStep] = useState<'credentials' | 'boutique'>('credentials')
   const [boutiques, setBoutiques] = useState<Boutique[]>([])
-  const [pendingAuth, setPendingAuth] = useState<{ token: string; userUid: string; userName: string } | null>(null)
+  const [pendingAuth, setPendingAuth] = useState<{ token: string; userUid: string; userName: string; isSuperAdmin: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  /** Distinguishes "your boutique is switched off" from "you are not an admin anywhere". */
+  const explainNoAdminBoutique = async (): Promise<string> => {
+    try {
+      const all = (await getMyBoutiquesIncludingInactive()).filter((b) => b.uid)
+      const disabled = all.filter((b) => b.status !== 'active')
+      if (disabled.length > 0 && disabled.length === all.length) {
+        const names = disabled.map((b) => b.name).join(', ')
+        return `${names} ${disabled.length === 1 ? 'is' : 'are'} currently disabled, so you cannot sign in. Contact your administrator.`
+      }
+    } catch {
+      // Fall through to the generic message.
+    }
+    return 'You do not have admin access to any boutique. Contact your administrator.'
+  }
 
   const handleCredentials = async (values: { mobile: string; password: string }) => {
     setError(null)
@@ -30,20 +45,23 @@ export const LoginPage: React.FC = () => {
       localStorage.setItem('token', resp.token)
       localStorage.setItem('userUid', resp.user.uid)
 
-      const list = await getAccessibleBoutiques()
+      const list = await getAdminBoutiques()
 
       if (list.length === 0) {
-        setError('Your account has no boutique access. Contact your administrator.')
+        // A disabled boutique is filtered out of the list exactly like no access at all,
+        // so ask again including inactive ones to say which it actually is.
+        setError(await explainNoAdminBoutique())
         localStorage.clear()
         return
       }
 
-      setPendingAuth({ token: resp.token, userUid: resp.user.uid, userName: resp.user.name })
+      const isSuperAdmin = resp.user.isSuperAdmin === true
+      setPendingAuth({ token: resp.token, userUid: resp.user.uid, userName: resp.user.name, isSuperAdmin })
       setBoutiques(list)
 
       if (list.length === 1) {
         // Auto-select the only boutique
-        finalize(resp.token, resp.user.uid, resp.user.name, list[0])
+        finalize(resp.token, resp.user.uid, resp.user.name, isSuperAdmin, list[0])
       } else {
         setStep('boutique')
       }
@@ -56,15 +74,15 @@ export const LoginPage: React.FC = () => {
     }
   }
 
-  const finalize = (token: string, userUid: string, userName: string, boutique: Boutique) => {
-    setAuth({ token, userUid, userName, boutiqueUid: boutique.uid, boutiqueName: boutique.name })
+  const finalize = (token: string, userUid: string, userName: string, isSuperAdmin: boolean, boutique: Boutique) => {
+    setAuth({ token, userUid, userName, isSuperAdmin, boutiqueUid: boutique.uid, boutiqueName: boutique.name })
     navigate('/', { replace: true })
   }
 
   const handleBoutiqueSelect = (values: { boutiqueUid: string }) => {
     if (!pendingAuth) return
     const boutique = boutiques.find((b) => b.uid === values.boutiqueUid)!
-    finalize(pendingAuth.token, pendingAuth.userUid, pendingAuth.userName, boutique)
+    finalize(pendingAuth.token, pendingAuth.userUid, pendingAuth.userName, pendingAuth.isSuperAdmin, boutique)
   }
 
   return (

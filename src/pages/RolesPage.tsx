@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import { getRoles, createRole, deleteRole } from '../api/roles'
 import { PermissionMatrix } from '../components/PermissionMatrix'
 import { useAuth } from '../context/AuthContext'
+import { isSelfOnlyRole } from '../types'
 import type { Role, Permission } from '../types'
 
 const { Title, Text } = Typography
@@ -85,6 +86,10 @@ export const RolesPage: React.FC = () => {
       dataIndex: 'permissions',
       render: (perms: Permission[]) => {
         if (!perms?.length) return <Text type="secondary">No permissions</Text>
+        // A customer-style role reads as a single statement, not a permission list.
+        if (isSelfOnlyRole(perms)) {
+          return <Tag color="green">Own records only</Tag>
+        }
         const grouped: Record<string, string[]> = {}
         perms.forEach(({ feature, action }) => {
           if (!grouped[feature]) grouped[feature] = []

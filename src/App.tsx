@@ -8,6 +8,9 @@ import { RolesPage } from './pages/RolesPage'
 import { RoleDetailPage } from './pages/RoleDetailPage'
 import { UsersPage } from './pages/UsersPage'
 import { WorkTypesPage } from './pages/WorkTypesPage'
+import { BoutiquesPage } from './pages/BoutiquesPage'
+import { SuperAdminsPage } from './pages/SuperAdminsPage'
+import { BoutiqueSettingsPage } from './pages/BoutiqueSettingsPage'
 
 export default function App() {
   return (
@@ -36,6 +39,9 @@ export default function App() {
                 <Route path="/roles/:uid" element={<RoleDetailPage />} />
                 <Route path="/users" element={<UsersPage />} />
                 <Route path="/work-types" element={<WorkTypesPage />} />
+                <Route path="/boutiques" element={<BoutiquesPage />} />
+                <Route path="/super-admins" element={<SuperAdminsPage />} />
+                <Route path="/settings" element={<BoutiqueSettingsPage />} />
               </Route>
             </Routes>
           </BrowserRouter>
