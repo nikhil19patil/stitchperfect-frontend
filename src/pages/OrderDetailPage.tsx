@@ -7,7 +7,7 @@ import {
 import type { DescriptionsProps, CollapseProps, MenuProps } from 'antd';
 import {
   PlusOutlined, EditOutlined, ArrowLeftOutlined, DeleteOutlined, MoreOutlined,
-  WhatsAppOutlined, ShoppingOutlined, FileTextOutlined,
+  WhatsAppOutlined, ShoppingOutlined, FileTextOutlined, DownloadOutlined, ShareAltOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { getOrderDetails, getOrderStatuses, updateOrder, deleteOrder } from '../api/orders';
@@ -17,11 +17,12 @@ import type { Bill } from '../api/bills';
 import { MEASUREMENT_MAPPINGS, FIELD_TO_API_KEY } from '../measurementMappings';
 import { colors, statusColor, orderTypeColor } from '../theme';
 import { openWhatsApp } from '../utils/whatsapp';
-import { can } from '../permissions';
+import { can, isSelfOnly } from '../permissions';
 import MaterialsModal from '../components/MaterialsModal';
 import BillFormModal from '../components/BillFormModal';
 import type { BillOrderItem } from '../components/BillFormModal';
-import { generateBillPdf, shareBillPdf } from '../utils/billPdf';
+import { generateBillPdf, shareBillPdf, downloadBillPdf, canShareFiles } from '../utils/billPdf';
+import { getCurrentBoutique } from '../api/auth';
 
 const { Title, Text } = Typography;
 
@@ -115,6 +116,10 @@ export default function OrderDetailPage() {
   const [bills, setBills] = useState<Bill[]>([]);
   const [billModal, setBillModal] = useState<{ mode: 'create' | 'edit'; bill?: Bill } | null>(null);
   const [sharingBillUid, setSharingBillUid] = useState<string | null>(null);
+  const selfOnly = isSelfOnly();
+  // Sending is offered only when the browser can actually attach the file, and only to
+  // staff — a customer has nobody to send their own bill to.
+  const canSend = !selfOnly && canShareFiles();
 
   const loadBills = useCallback(() => {
     if (!orderUid || !can('bills', 'view')) return;
@@ -179,16 +184,39 @@ export default function OrderDetailPage() {
     }
   };
 
+  // Fetched fresh each time: object-storage URLs expire and the logo can change.
+  // Falls back to what login stored, and the generator falls back to the name.
+  const currentBoutiqueBranding = async (): Promise<{ logoUrl: string | null; boutiqueName: string | null }> => {
+    try {
+      const b = await getCurrentBoutique();
+      return { logoUrl: b.logoUrl ?? null, boutiqueName: b.name };
+    } catch {
+      return {
+        logoUrl: localStorage.getItem('boutiqueLogoUrl') || null,
+        boutiqueName: localStorage.getItem('boutiqueName'),
+      };
+    }
+  };
+
+  /**
+   * Staff send the bill on to the customer; a customer looking at their own bill just
+   * wants a copy. Sending only ever means the OS share sheet, which attaches the real
+   * PDF — where the browser can't do that, the bill is saved instead, because a WhatsApp
+   * link can only carry text and would arrive with nothing attached.
+   */
   const handleShareBill = async (bill: Bill) => {
     if (!order) return;
     setSharingBillUid(bill.uid);
     try {
+      const branding = await currentBoutiqueBranding();
       const blob = await generateBillPdf(bill, {
         customerName: order.customerName,
         customerMobile: can('users', 'view') ? order.customerMobile : undefined,
         orderDate: order.dueDate,
+        ...branding,
       });
-      await shareBillPdf(blob, bill, order.customerMobile);
+      const shared = canSend && (await shareBillPdf(blob, bill, branding.boutiqueName));
+      if (!shared) downloadBillPdf(blob, bill);
     } catch {
       message.error('Failed to generate bill PDF');
     } finally {
@@ -385,12 +413,11 @@ export default function OrderDetailPage() {
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
                     <Button
                       size="small"
-                      icon={<WhatsAppOutlined />}
-                      style={{ color: colors.whatsapp, borderColor: colors.whatsapp }}
+                      icon={canSend ? <ShareAltOutlined /> : <DownloadOutlined />}
                       loading={sharingBillUid === bill.uid}
                       onClick={() => handleShareBill(bill)}
                     >
-                      Share
+                      {canSend ? 'Send' : 'Download'}
                     </Button>
                     {can('bills', 'edit') && (
                       <Button size="small" icon={<EditOutlined />} onClick={() => setBillModal({ mode: 'edit', bill })}>

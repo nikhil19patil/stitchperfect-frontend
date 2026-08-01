@@ -56,11 +56,30 @@ export function arePermissionsLoaded(): boolean {
 }
 
 /**
+ * A customer-style role: `self:view` and nothing else. They see their own orders,
+ * bills and measurements, and can change nothing.
+ */
+export function isSelfOnly(): boolean {
+  const perms = read();
+  return !!perms && perms.some((p) => p.feature === 'self');
+}
+
+// What "own records only" lets you read. Everything else stays closed, and no
+// action other than viewing is ever allowed.
+const SELF_VIEWABLE = ['orders', 'bills', 'measurements'];
+
+/**
  * Best-effort UI gate, mirroring the Android PermissionManager:
  * if permissions haven't been loaded, allow (server still enforces).
  */
 export function can(feature: string, action: string): boolean {
   const perms = read();
   if (!perms) return true;
+  // Self-scoped users hold only `self:view`, but the pages gate on the ordinary
+  // feature names. Translate here so every screen reads correctly without each one
+  // having to know about scopes — the server narrows the rows to their own.
+  if (isSelfOnly()) {
+    return action === 'view' && SELF_VIEWABLE.includes(feature);
+  }
   return perms.some((p) => p.feature === feature && p.action === action);
 }

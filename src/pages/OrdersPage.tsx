@@ -6,10 +6,10 @@ import { searchOrders } from '../api/orders';
 import type { OrderSummary } from '../api/orders';
 import { useDebounce } from '../hooks/useDebounce';
 import { colors, statusColor } from '../theme';
-import { can } from '../permissions';
+import { can, isSelfOnly } from '../permissions';
 import { maskMobile } from '../utils/phone';
 
-const { Text } = Typography;
+const { Text, Title } = Typography;
 
 const PAGE_SIZE = 50;
 
@@ -21,6 +21,7 @@ function formatDate(iso: string | null): string {
 }
 
 export default function OrdersPage() {
+  const selfOnly = isSelfOnly();
   const [query, setQuery] = useState('');
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [page, setPage] = useState(0);
@@ -87,25 +88,33 @@ export default function OrdersPage() {
 
   return (
     <div style={{ padding: '0 16px', maxWidth: 600, margin: '0 auto' }}>
-      <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/')} style={{ marginBottom: 8, paddingLeft: 0 }}>
-        Dashboard
-      </Button>
-      <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
-        <Input
-          size="large"
-          placeholder="Search by customer name…"
-          prefix={<SearchOutlined style={{ color: colors.textSecondary }} />}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          allowClear
-          style={{ borderRadius: 12 }}
-        />
-        {can('orders', 'add') && (
-          <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => navigate('/orders/new')}>
-            Create
+      {/* Customers have no dashboard to go back to, and searching a list of their own
+          orders by customer name would find only themselves. */}
+      {selfOnly ? (
+        <Title level={4} style={{ margin: '4px 0 16px' }}>My Orders</Title>
+      ) : (
+        <>
+          <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/')} style={{ marginBottom: 8, paddingLeft: 0 }}>
+            Dashboard
           </Button>
-        )}
-      </div>
+          <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
+            <Input
+              size="large"
+              placeholder="Search by customer name…"
+              prefix={<SearchOutlined style={{ color: colors.textSecondary }} />}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              allowClear
+              style={{ borderRadius: 12 }}
+            />
+            {can('orders', 'add') && (
+              <Button type="primary" size="large" icon={<PlusOutlined />} onClick={() => navigate('/orders/new')}>
+                Create
+              </Button>
+            )}
+          </div>
+        </>
+      )}
 
       {loading ? (
         <div style={{ textAlign: 'center', padding: 40 }}>

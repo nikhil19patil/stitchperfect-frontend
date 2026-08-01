@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Form, Input, Button, Card, Typography, message } from 'antd';
+import { Form, Input, Button, Card, Typography, Alert, Select } from 'antd';
+import { ShopOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
-import { login, getAccessibleBoutiques } from '../api/auth';
+import { login, getAccessibleBoutiques, getMyBoutiquesIncludingInactive } from '../api/auth';
+import type { Boutique } from '../api/auth';
 import { loadPermissions } from '../permissions';
 import { colors } from '../theme';
 
@@ -9,35 +11,80 @@ const { Title, Text } = Typography;
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // When the user belongs to more than one boutique, show a selection step.
+  const [boutiques, setBoutiques] = useState<Boutique[] | null>(null);
   const navigate = useNavigate();
+
+  const finalize = async (boutique: Boutique) => {
+    localStorage.setItem('boutiqueUid', boutique.uid);
+    localStorage.setItem('boutiqueName', boutique.name);
+    localStorage.setItem('boutiqueLogoUrl', boutique.logoUrl ?? '');
+    // Load this user's permissions for UI gating (backend still enforces access)
+    await loadPermissions(boutique.uid);
+    navigate('/');
+  };
+
+  /**
+   * Why sign-in stopped, shown as a banner on the card rather than a toast: this is a
+   * dead end the person has to act on (call the boutique), not a passing notice, and a
+   * toast that is missed leaves the screen looking like nothing happened at all.
+   */
+  const explainNoBoutique = async () => {
+    try {
+      const all = (await getMyBoutiquesIncludingInactive()).filter((b) => b.uid);
+      if (all.length > 0) {
+        const names = all.map((b) => b.name).join(', ');
+        return all.length === 1
+          ? `${names} is currently disabled, so you can't sign in. Please contact your boutique.`
+          : `Your boutiques (${names}) are currently disabled, so you can't sign in. Please contact your boutique.`;
+      }
+    } catch {
+      // Fall through to the generic message — we simply could not narrow it down.
+    }
+    return 'Your account is not linked to any boutique. Please contact your administrator.';
+  };
 
   const onFinish = async (values: { mobile: string; password: string }) => {
     setLoading(true);
+    setError(null);
     try {
       const data = await login(values.mobile, values.password);
       localStorage.setItem('token', data.token);
       localStorage.setItem('userUid', data.user.uid);
-      localStorage.setItem('userName', data.user.name);
+      localStorage.setItem('userName', data.user.name ?? '');
 
       // Resolve a boutique so multi-tenant order APIs work
-      try {
-        const boutiques = await getAccessibleBoutiques();
-        if (boutiques.length === 0) {
-          message.error('Your account has no boutique access. Contact your administrator.');
-          localStorage.clear();
-          return;
-        }
-        localStorage.setItem('boutiqueUid', boutiques[0].uid);
-        localStorage.setItem('boutiqueName', boutiques[0].name);
-        // Load this user's permissions for UI gating (backend still enforces access)
-        await loadPermissions(boutiques[0].uid);
-      } catch {
-        // Boutique resolution is best-effort; legacy endpoints default to first boutique
+      const list = (await getAccessibleBoutiques().catch(() => [])).filter((b) => b.uid);
+      if (list.length === 0) {
+        // Explained while still signed in — the lookup needs the token, so read the
+        // reason before clearing the session.
+        setError(await explainNoBoutique());
+        localStorage.clear();
+        return;
       }
+      localStorage.setItem('boutiqueCount', String(list.length));
+      if (list.length === 1) {
+        await finalize(list[0]);
+        return;
+      }
+      // Multiple boutiques — let the user pick
+      setBoutiques(list);
+    } catch (err: any) {
+      // The server distinguishes a wrong password from a deactivated account; say which.
+      setError(err?.response?.data?.message ?? 'Invalid mobile number or password.');
+      localStorage.clear();
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      navigate('/');
-    } catch {
-      message.error('Invalid mobile number or password');
+  const onSelectBoutique = async (values: { boutiqueUid: string }) => {
+    const boutique = boutiques?.find((b) => b.uid === values.boutiqueUid);
+    if (!boutique) return;
+    setLoading(true);
+    try {
+      await finalize(boutique);
     } finally {
       setLoading(false);
     }
@@ -62,19 +109,52 @@ export default function LoginPage() {
             <img src="/app_logo.png" alt="Nupur Designer Studio" style={{ width: 112, height: 112, objectFit: 'contain' }} />
           </div>
           <Title level={3} style={{ margin: 0, color: colors.primary }}>Nupur Designer Studio</Title>
-          <Text type="secondary" style={{ display: 'block', marginTop: 12 }}>Login</Text>
+          <Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
+            {boutiques ? 'Select Boutique' : 'Login'}
+          </Text>
         </div>
-        <Form layout="vertical" onFinish={onFinish}>
-          <Form.Item name="mobile" label="Mobile Number" rules={[{ required: true, message: 'Enter mobile number' }]}>
-            <Input size="large" placeholder="10-digit mobile number" />
-          </Form.Item>
-          <Form.Item name="password" label="Password" rules={[{ required: true, message: 'Enter password' }]}>
-            <Input.Password size="large" placeholder="Password" />
-          </Form.Item>
-          <Button type="primary" htmlType="submit" block size="large" loading={loading}>
-            Login
-          </Button>
-        </Form>
+        {error && (
+          <Alert
+            message={error}
+            type="error"
+            showIcon
+            closable
+            onClose={() => setError(null)}
+            style={{ marginBottom: 16 }}
+          />
+        )}
+
+        {boutiques ? (
+          <Form layout="vertical" onFinish={onSelectBoutique}>
+            <Form.Item
+              name="boutiqueUid"
+              label="You have access to multiple boutiques"
+              rules={[{ required: true, message: 'Select a boutique' }]}
+            >
+              <Select
+                size="large"
+                placeholder="Select boutique"
+                suffixIcon={<ShopOutlined />}
+                options={boutiques.map((b) => ({ value: b.uid, label: b.name }))}
+              />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" block size="large" loading={loading}>
+              Continue
+            </Button>
+          </Form>
+        ) : (
+          <Form layout="vertical" onFinish={onFinish}>
+            <Form.Item name="mobile" label="Mobile Number" rules={[{ required: true, message: 'Enter mobile number' }]}>
+              <Input size="large" placeholder="10-digit mobile number" />
+            </Form.Item>
+            <Form.Item name="password" label="Password" rules={[{ required: true, message: 'Enter password' }]}>
+              <Input.Password size="large" placeholder="Password" />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" block size="large" loading={loading}>
+              Login
+            </Button>
+          </Form>
+        )}
       </Card>
     </div>
   );

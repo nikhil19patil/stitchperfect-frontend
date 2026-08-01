@@ -13,7 +13,7 @@ import WorkPage from './pages/WorkPage';
 import Layout from './components/Layout';
 import { colors } from './theme';
 import { getAccessibleBoutiques } from './api/auth';
-import { loadPermissions, arePermissionsLoaded, can } from './permissions';
+import { loadPermissions, arePermissionsLoaded, can, isSelfOnly } from './permissions';
 
 function RequireAuth({ children }: { children: ReactElement }) {
   const token = localStorage.getItem('token');
@@ -66,8 +66,19 @@ function AppLayout({ children }: { children: ReactElement }) {
   );
 }
 
+/**
+ * Staff-only routes. A customer ("own records only") reaching one by typing the URL
+ * or following a stale bookmark is sent back to their orders rather than shown a page
+ * of failed requests.
+ */
+function StaffOnly({ children }: { children: ReactElement }) {
+  if (isSelfOnly()) return <Navigate to="/orders" replace />;
+  return <AppLayout>{children}</AppLayout>;
+}
+
 // Landing: dashboard if allowed, otherwise the first feature the user can view.
 function Landing() {
+  if (isSelfOnly()) return <Navigate to="/orders" replace />;
   if (can('dashboard', 'view')) return <AppLayout><DashboardPage /></AppLayout>;
   if (can('orders', 'view')) return <Navigate to="/orders" replace />;
   if (can('users', 'view')) return <Navigate to="/customers" replace />;
@@ -92,14 +103,14 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/" element={<Landing />} />
             <Route path="/orders" element={<AppLayout><OrdersPage /></AppLayout>} />
-            <Route path="/orders/new" element={<AppLayout><MeasurementFormPage mode="create" /></AppLayout>} />
+            <Route path="/orders/new" element={<StaffOnly><MeasurementFormPage mode="create" /></StaffOnly>} />
             <Route path="/orders/:orderUid" element={<AppLayout><OrderDetailPage /></AppLayout>} />
-            <Route path="/orders/:orderUid/add-item" element={<AppLayout><MeasurementFormPage mode="add" /></AppLayout>} />
-            <Route path="/orders/:orderUid/edit-item/:orderItemUid" element={<AppLayout><MeasurementFormPage mode="edit" /></AppLayout>} />
-            <Route path="/customers" element={<AppLayout><CustomersPage /></AppLayout>} />
-            <Route path="/customers/new" element={<AppLayout><CustomerFormPage mode="add" /></AppLayout>} />
-            <Route path="/customers/:uid/edit" element={<AppLayout><CustomerFormPage mode="edit" /></AppLayout>} />
-            <Route path="/work" element={<AppLayout><WorkPage /></AppLayout>} />
+            <Route path="/orders/:orderUid/add-item" element={<StaffOnly><MeasurementFormPage mode="add" /></StaffOnly>} />
+            <Route path="/orders/:orderUid/edit-item/:orderItemUid" element={<StaffOnly><MeasurementFormPage mode="edit" /></StaffOnly>} />
+            <Route path="/customers" element={<StaffOnly><CustomersPage /></StaffOnly>} />
+            <Route path="/customers/new" element={<StaffOnly><CustomerFormPage mode="add" /></StaffOnly>} />
+            <Route path="/customers/:uid/edit" element={<StaffOnly><CustomerFormPage mode="edit" /></StaffOnly>} />
+            <Route path="/work" element={<StaffOnly><WorkPage /></StaffOnly>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

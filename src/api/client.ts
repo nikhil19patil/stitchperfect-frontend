@@ -26,10 +26,16 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+// A 401 normally means the session expired, so we clear it and go back to sign-in.
+// The sign-in request itself is the exception: there a 401 means "wrong password", and
+// it belongs to the login page. Reloading there would wipe the error message before it
+// could be read — the page would just blank the form and look like nothing happened.
+const isSignInRequest = (url?: string) => !!url && url.includes('/users/login');
+
 apiClient.interceptors.response.use(
   (r) => r,
   (err) => {
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 && !isSignInRequest(err.config?.url)) {
       localStorage.clear();
       window.location.href = '/login';
     }

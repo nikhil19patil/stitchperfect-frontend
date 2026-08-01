@@ -8,6 +8,14 @@ import { maskMobile } from './phone';
 const PRIMARY: [number, number, number] = [0, 121, 107]; // teal #009688
 const FONT = 'Hind'; // embedded Unicode font (supports the ₹ glyph)
 
+// jsPDF needs to be told the format; a boutique logo may be PNG, JPEG or WebP.
+function imageFormat(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
+  const mime = dataUrl.slice(5, dataUrl.indexOf(';')).toLowerCase();
+  if (mime.includes('jpeg') || mime.includes('jpg')) return 'JPEG';
+  if (mime.includes('webp')) return 'WEBP';
+  return 'PNG';
+}
+
 async function loadImageDataUrl(src: string): Promise<{ dataUrl: string; w: number; h: number } | null> {
   try {
     const res = await fetch(src);
@@ -65,6 +73,10 @@ interface BillPdfMeta {
   customerMobile?: string;
   orderDate?: string | null;
   dueDate?: string | null;
+  /** This boutique's own logo. When absent, its name is drawn in the logo's place. */
+  logoUrl?: string | null;
+  /** The boutique this bill belongs to; used for branding. */
+  boutiqueName?: string | null;
 }
 
 export async function generateBillPdf(bill: Bill, meta: BillPdfMeta): Promise<Blob> {
@@ -76,16 +88,30 @@ export async function generateBillPdf(bill: Bill, meta: BillPdfMeta): Promise<Bl
   let y = 40;
 
   // ---- Header: logo (left) + contact/address (right) ----
-  const logo = await loadImageDataUrl(STUDIO.logo);
+  // A boutique that has not uploaded a logo gets its name drawn in the logo's place,
+  // so the bill is always branded as that boutique.
+  const brandName = meta.boutiqueName?.trim() || STUDIO.name;
+  const logo = meta.logoUrl ? await loadImageDataUrl(meta.logoUrl) : null;
   const logoH = 56;
+
   if (logo) {
     const logoW = Math.min(120, (logo.w / logo.h) * logoH);
-    doc.addImage(logo.dataUrl, 'PNG', margin, y, logoW, logoH);
+    doc.addImage(logo.dataUrl, imageFormat(logo.dataUrl), margin, y, logoW, logoH);
+  } else {
+    // No logo: the name fills that space instead, wrapped so long names do not
+    // collide with the contact block on the right.
+    doc.setTextColor(...PRIMARY);
+    doc.setFont(font, 'bold');
+    doc.setFontSize(22);
+    const lines: string[] = doc.splitTextToSize(brandName, pageW / 2 - margin);
+    lines.slice(0, 2).forEach((line, i) => doc.text(line, margin, y + 22 + i * 24));
   }
+
   doc.setTextColor(...PRIMARY);
   doc.setFont(font, 'bold');
   doc.setFontSize(16);
-  doc.text(STUDIO.name, margin, y + logoH + 16);
+  // With a logo the name sits underneath it; without one it is already the header.
+  if (logo) doc.text(brandName, margin, y + logoH + 16);
 
   doc.setTextColor(80);
   doc.setFont(font, 'normal');
@@ -204,38 +230,61 @@ function drawInstagramFollow(doc: jsPDF, pageW: number, y: number, font: string)
   doc.link(startX, y - s, total, s + 4, { url });
 }
 
-// Share the PDF via the Web Share API (file) when available; otherwise download
-// it and open the customer's WhatsApp chat with a note.
-export async function shareBillPdf(blob: Blob, bill: Bill, customerMobile: string | undefined) {
-  const fileName = `Bill-${bill.billNumber}.pdf`;
-  const file = new File([blob], fileName, { type: 'application/pdf' });
-
-  const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
-  if (nav.canShare && nav.canShare({ files: [file] })) {
-    try {
-      await navigator.share({
-        files: [file],
-        title: `Bill #${bill.billNumber}`,
-        text: `Bill #${bill.billNumber} — Nupur Designer Studio`,
-      });
-      return;
-    } catch {
-      // user cancelled or share failed → fall through to download
-    }
-  }
-
-  // Fallback: download the PDF, then open WhatsApp chat with a text note.
+// Save the PDF to the device. Used on its own for customers viewing their own bill —
+// they have nobody to send it to, they just want a copy.
+export function downloadBillPdf(blob: Blob, bill: Bill) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = fileName;
+  a.download = `Bill-${bill.billNumber}.pdf`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
 
-  const digits = (customerMobile ?? '').replace(/[^0-9]/g, '');
-  const num = digits.length === 10 ? `91${digits}` : digits.replace(/^0+/, '');
-  const text = encodeURIComponent(`Hello, please find your bill #${bill.billNumber} from Nupur Designer Studio (attached).`);
-  window.open(num ? `https://wa.me/${num}?text=${text}` : `https://wa.me/?text=${text}`, '_blank');
+/**
+ * Can this browser hand a PDF to another app?
+ *
+ * Only the Web Share API can attach a real file — a wa.me link carries text and nothing
+ * else, which is why sending the bill "via WhatsApp" used to open a tab and deliver a
+ * note with no PDF on it. Where sharing files isn't supported (most desktop browsers),
+ * we offer Download instead of pretending.
+ *
+ * Probed with a throwaway file because canShare() inspects the actual payload.
+ */
+export function canShareFiles(): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function') return false;
+  try {
+    const probe = new File([new Blob(['1'], { type: 'application/pdf' })], 'probe.pdf', {
+      type: 'application/pdf',
+    });
+    return navigator.canShare({ files: [probe] });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Hand the bill to the OS share sheet, which attaches the real PDF and lets the sender
+ * pick WhatsApp — or any other app — and the contact.
+ *
+ * Returns false if the sheet couldn't open, so the caller can save the file instead.
+ * A share the user dismissed returns true: they chose not to send it, and downloading
+ * a file they just cancelled would be the wrong thing to do.
+ */
+export async function shareBillPdf(blob: Blob, bill: Bill, boutiqueName?: string | null): Promise<boolean> {
+  const file = new File([blob], `Bill-${bill.billNumber}.pdf`, { type: 'application/pdf' });
+  if (!canShareFiles()) return false;
+
+  try {
+    await navigator.share({
+      files: [file],
+      title: `Bill #${bill.billNumber}`,
+      text: `Bill #${bill.billNumber}${boutiqueName ? ` — ${boutiqueName}` : ''}`,
+    });
+    return true;
+  } catch (err) {
+    return (err as DOMException)?.name === 'AbortError';
+  }
 }

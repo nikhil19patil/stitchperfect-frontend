@@ -20,6 +20,7 @@ export interface Boutique {
   uid: string;
   name: string;
   status: string;
+  logoUrl?: string | null;
 }
 
 export const login = (mobile: string, password: string) =>
@@ -30,6 +31,24 @@ export const login = (mobile: string, password: string) =>
 // and 403s for restricted roles like Viewer).
 export const getAccessibleBoutiques = () =>
   apiClient.get<Boutique[]>('/v2/boutiques/my').then((r) => r.data);
+
+// Same list, disabled boutiques included. Used only to explain an empty result at
+// login: belonging to a switched-off boutique is not the same as having no access.
+export const getMyBoutiquesIncludingInactive = () =>
+  apiClient
+    .get<Boutique[]>('/v2/boutiques/my', { params: { includeInactive: true } })
+    .then((r) => r.data);
+
+// Accounts are created by a boutique, so a person's own name starts blank until
+// they set it here. Boutique labels for them are separate and unaffected.
+export const updateOwnProfile = (name: string) =>
+  apiClient.put('/users/me', { name }).then((r) => r.data);
+
+// The current boutique, including a freshly-signed logo URL. Fetched when generating
+// a bill rather than reused from login: stored URLs go stale when the logo changes,
+// and object-storage URLs expire.
+export const getCurrentBoutique = () =>
+  apiClient.get<Boutique>('/v2/boutiques/current').then((r) => r.data);
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
   apiClient.put('/users/me/password', { currentPassword, newPassword }).then((r) => r.data);

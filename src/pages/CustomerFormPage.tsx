@@ -61,8 +61,10 @@ export default function CustomerFormPage({ mode }: Props) {
         message.success('Customer updated');
       }
       navigate('/customers');
-    } catch {
-      message.error('Failed to save customer');
+    } catch (err: any) {
+      // The server explains cases the form cannot know about — e.g. this person also
+      // belongs to another boutique, so their shared contact details are read-only here.
+      message.error(err?.response?.data?.message ?? 'Failed to save customer');
     } finally {
       setSubmitting(false);
     }
