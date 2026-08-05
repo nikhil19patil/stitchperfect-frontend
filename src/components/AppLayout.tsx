@@ -100,20 +100,42 @@ export const AppLayout: React.FC = () => {
     <>
       <div style={{ padding: '20px 16px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
         {logoUrl ? (
-          <img
-            src={logoUrl}
-            alt={auth?.boutiqueName ?? 'Boutique logo'}
-            style={{ maxWidth: '100%', maxHeight: 56, objectFit: 'contain', display: 'block', marginBottom: 6 }}
-          />
+          /*
+           * Transparent logos lose any dark parts of their artwork against this dark
+           * sidebar. A soft halo lifts the logo off that background — it peaks behind the
+           * artwork and fades to nothing before it reaches an edge, so there is no border
+           * or visible box. Padding gives the gradient room to finish dissolving.
+           */
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background:
+                'radial-gradient(circle closest-side, rgba(255,255,255,0.88) 0%, ' +
+                'rgba(255,255,255,0.72) 42%, rgba(255,255,255,0.38) 66%, ' +
+                'rgba(255,255,255,0.12) 85%, rgba(255,255,255,0) 100%)',
+              // Vertical padding sizes the circle here too — the radius follows the
+              // shorter axis, and the stops run to 100% so the full radius is used.
+              padding: '18px 20px',
+              marginBottom: 6,
+            }}
+          >
+            <img
+              src={logoUrl}
+              alt={auth?.boutiqueName ?? 'Boutique logo'}
+              style={{ maxWidth: '100%', maxHeight: 52, objectFit: 'contain', display: 'block' }}
+            />
+          </div>
         ) : (
-          // No logo uploaded — the boutique's name stands in for it.
-          <Text strong style={{ color: '#fff', fontSize: 16, display: 'block', lineHeight: 1.3 }}>
+          // No logo uploaded — the boutique's name stands in for it. Centred to match the
+          // logo it replaces, and the name line beneath it.
+          <Text strong style={{ color: '#fff', fontSize: 16, display: 'block', lineHeight: 1.3, textAlign: 'center' }}>
             {auth?.boutiqueName || 'NDS Admin'}
           </Text>
         )}
-        <div style={{ marginTop: 6 }}>
-          <ShopOutlined style={{ color: '#aaa', marginRight: 6 }} />
-          <Text style={{ color: '#aaa', fontSize: 12 }}>{auth?.boutiqueName}</Text>
+        <div style={{ marginTop: 6, textAlign: 'center' }}>
+          <Text style={{ color: '#aaa', fontSize: 24, lineHeight: 1.25 }}>{auth?.boutiqueName}</Text>
         </div>
       </div>
       <Menu

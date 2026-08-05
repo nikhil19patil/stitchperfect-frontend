@@ -64,6 +64,7 @@ export type Feature =
   | 'boutique-settings'
   | 'work'
   | 'bills'
+  | 'reports'
   | 'self'
 
 export type Action = 'view' | 'add' | 'edit' | 'delete' | 'approve'
@@ -83,6 +84,9 @@ export const FEATURES: FeatureDefinition[] = [
   { key: 'boutique-settings', label: 'Boutique Settings', actions: ['view', 'add', 'edit', 'delete'] },
   { key: 'work',              label: 'Work Entries',      actions: ['view', 'add', 'edit', 'delete', 'approve'] },
   { key: 'bills',             label: 'Bills',             actions: ['view', 'add', 'edit', 'delete'] },
+  // Boutique-wide turnover — a bigger disclosure than one order's bill, so it is
+  // separate from `bills` and off by default for every role except Admin.
+  { key: 'reports',           label: 'Reports & Revenue', actions: ['view'] },
 ]
 
 export const ALL_ACTIONS: Action[] = ['view', 'add', 'edit', 'delete', 'approve']
