@@ -20,8 +20,10 @@ import { openWhatsApp } from '../utils/whatsapp';
 import { can, isSelfOnly } from '../permissions';
 import MaterialsModal from '../components/MaterialsModal';
 import BillFormModal from '../components/BillFormModal';
+import EditOrderModal from '../components/EditOrderModal';
 import type { BillOrderItem } from '../components/BillFormModal';
 import { generateBillPdf, shareBillPdf, downloadBillPdf, canShareFiles } from '../utils/billPdf';
+import { generateReceiptPdf, shareReceiptPdf, downloadReceiptPdf } from '../utils/receiptPdf';
 import { getCurrentBoutique } from '../api/auth';
 
 const { Title, Text } = Typography;
@@ -116,6 +118,8 @@ export default function OrderDetailPage() {
   const [bills, setBills] = useState<Bill[]>([]);
   const [billModal, setBillModal] = useState<{ mode: 'create' | 'edit'; bill?: Bill } | null>(null);
   const [sharingBillUid, setSharingBillUid] = useState<string | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [receiptBusy, setReceiptBusy] = useState(false);
   const selfOnly = isSelfOnly();
   // Sending is offered only when the browser can actually attach the file, and only to
   // staff — a customer has nobody to send their own bill to.
@@ -195,6 +199,25 @@ export default function OrderDetailPage() {
         logoUrl: localStorage.getItem('boutiqueLogoUrl') || null,
         boutiqueName: localStorage.getItem('boutiqueName'),
       };
+    }
+  };
+
+  /**
+   * Generate the order receipt and hand it straight to the share sheet, falling back to
+   * a download where the browser cannot attach files — the same rule the bill follows.
+   */
+  const handleReceipt = async () => {
+    if (!order) return;
+    setReceiptBusy(true);
+    try {
+      const branding = await currentBoutiqueBranding();
+      const blob = await generateReceiptPdf(order, branding);
+      const shared = canShareFiles() && (await shareReceiptPdf(blob, order, branding.boutiqueName));
+      if (!shared) downloadReceiptPdf(blob, order);
+    } catch {
+      message.error('Failed to generate receipt');
+    } finally {
+      setReceiptBusy(false);
     }
   };
 
@@ -306,6 +329,19 @@ export default function OrderDetailPage() {
                 <Text type="secondary" style={{ fontSize: 13 }}>Due: {dayjs(order.dueDate).format('DD MMM YYYY')}</Text>
               </div>
             )}
+            {/* Costs were previously invisible on the web — editable but never shown. */}
+            <div style={{ marginTop: 6, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+              <Text style={{ fontSize: 13 }}>
+                <Text type="secondary" style={{ fontSize: 13 }}>Estimated: </Text>
+                ₹{order.estimatedCost.toLocaleString('en-IN')}
+              </Text>
+              <Text style={{ fontSize: 13 }}>
+                <Text type="secondary" style={{ fontSize: 13 }}>Actual: </Text>
+                <Text strong style={{ fontSize: 13, color: colors.primary }}>
+                  ₹{order.actualCost.toLocaleString('en-IN')}
+                </Text>
+              </Text>
+            </div>
           </div>
           <Tag color={statusColor(order.statusName)} style={{ borderRadius: 12, fontWeight: 500, textTransform: 'capitalize' }}>
             {order.statusName?.replace(/_/g, ' ')}
@@ -326,6 +362,22 @@ export default function OrderDetailPage() {
               }))}
             />
           )}
+          {/* The dropdown above is the shortcut for progress alone; this opens the full
+              editor — dates and costs included — matching the mobile app. */}
+          {can('orders', 'edit') && (
+            <Button icon={<EditOutlined />} onClick={() => setEditOpen(true)}>
+              Edit Details
+            </Button>
+          )}
+          {/* The acknowledgement a customer gets when they hand work in — what was
+              received, what will be stitched, and the estimate. Not a bill. */}
+          <Button
+            icon={<FileTextOutlined />}
+            loading={receiptBusy}
+            onClick={handleReceipt}
+          >
+            Receipt
+          </Button>
           {can('users', 'view') && (
             <Button
               icon={<WhatsAppOutlined />}
@@ -457,6 +509,14 @@ export default function OrderDetailPage() {
           onSaved={loadBills}
         />
       )}
+
+      <EditOrderModal
+        open={editOpen}
+        order={order}
+        statuses={statuses}
+        onClose={() => setEditOpen(false)}
+        onSaved={load}
+      />
     </div>
   );
 }

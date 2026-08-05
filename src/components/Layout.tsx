@@ -19,23 +19,42 @@ export default function Layout({ children }: { children: ReactNode }) {
   // Boutique switcher — only shown when the user belongs to more than one boutique.
   const [boutiques, setBoutiques] = useState<Boutique[]>([]);
   const currentBoutiqueUid = localStorage.getItem('boutiqueUid') ?? undefined;
-  // Branding for the boutique you are in: its logo, or its name when it has none.
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  /**
+   * Branding for the boutique you are in: its logo, or its name when it has none.
+   *
+   * Seeded from the last known value so the header paints correctly on the FIRST frame.
+   * This layout remounts on every navigation (each route renders its own copy), so
+   * starting empty meant the name flashed and was then replaced by the logo every single
+   * time you moved between screens.
+   *
+   * Storage tells the three cases apart: a URL, '' for "this boutique has no logo", and
+   * absent for "we have never looked".
+   */
+  const cachedLogo = localStorage.getItem('boutiqueLogoUrl');
+  const [logoUrl, setLogoUrl] = useState<string | null>(cachedLogo || null);
+  // False only before the very first fetch of a session — used to avoid showing the name
+  // as a placeholder for a logo that is about to appear.
+  const [brandingKnown, setBrandingKnown] = useState(cachedLogo !== null);
   const [brandName, setBrandName] = useState<string>(localStorage.getItem('boutiqueName') ?? '');
 
   useEffect(() => {
-    // Fetched rather than read from storage: object-storage URLs expire and the
-    // logo can change after login.
+    // Still refreshed in the background: object-storage URLs expire and the logo can
+    // change after login. State is only touched when the value actually differs, so a
+    // navigation with unchanged branding causes no re-render and no visible swap.
     getCurrentBoutique()
       .then((b) => {
-        setLogoUrl(b.logoUrl ?? null);
+        const next = b.logoUrl ?? null;
+        setLogoUrl((prev) => (prev === next ? prev : next));
         if (b.name) {
-          setBrandName(b.name);
+          setBrandName((prev) => (prev === b.name ? prev : b.name));
           localStorage.setItem('boutiqueName', b.name);
         }
         localStorage.setItem('boutiqueLogoUrl', b.logoUrl ?? '');
       })
-      .catch(() => setLogoUrl(null));
+      .catch(() => {
+        // Keep whatever is on screen — a failed refresh should not blank the header.
+      })
+      .finally(() => setBrandingKnown(true));
   }, [currentBoutiqueUid]);
 
   useEffect(() => {
@@ -93,12 +112,39 @@ export default function Layout({ children }: { children: ReactNode }) {
             }}
           >
             {logoUrl ? (
-              <img
-                src={logoUrl}
-                alt={brandName || 'Boutique logo'}
-                style={{ height: 44, maxWidth: 200, objectFit: 'contain', display: 'block' }}
-              />
-            ) : (
+              /*
+               * Logos are usually transparent PNGs, so artwork close to the header's teal
+               * disappeared into it. A soft halo lifts the logo off that background — it
+               * peaks behind the artwork and fades to nothing before it reaches an edge,
+               * so there is no border or visible box, just a lightening of the header.
+               * Padding gives the gradient room to finish dissolving.
+               */
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background:
+                    'radial-gradient(circle closest-side, rgba(255,255,255,0.88) 0%, ' +
+                    'rgba(255,255,255,0.72) 42%, rgba(255,255,255,0.38) 66%, ' +
+                    'rgba(255,255,255,0.12) 85%, rgba(255,255,255,0) 100%)',
+                  // The circle's radius is the shorter axis, so vertical padding is what
+                  // sizes it — 12px fills the header's full height. Stops run to 100% so
+                  // the whole radius is used and it still reaches zero exactly at the edge,
+                  // never leaving the hard line we removed earlier.
+                  padding: '12px 26px',
+                }}
+              >
+                <img
+                  src={logoUrl}
+                  alt={brandName || 'Boutique logo'}
+                  style={{ height: 40, maxWidth: 190, objectFit: 'contain', display: 'block' }}
+                  // A stored URL can expire before the refresh lands. Fall back to the name
+                  // rather than leaving a broken-image icon in the header.
+                  onError={() => { setLogoUrl(null); setBrandingKnown(true); }}
+                />
+              </span>
+            ) : brandingKnown ? (
               // No logo uploaded — the boutique's name stands in for it.
               <span
                 style={{
@@ -115,6 +161,11 @@ export default function Layout({ children }: { children: ReactNode }) {
               >
                 {brandName || 'Nupur Designer Studio'}
               </span>
+            ) : (
+              // First load of the session: we do not yet know whether there is a logo.
+              // Hold the exact space it will occupy rather than showing the name and
+              // swapping it out a moment later.
+              <div style={{ height: 44, width: 44 }} aria-hidden />
             )}
           </div>
         </div>

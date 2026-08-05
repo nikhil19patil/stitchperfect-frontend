@@ -51,6 +51,10 @@ export interface OrderDetails {
   customerName: string;
   customerMobile: string;
   statusName: string;
+  /** Per-boutique running number (V28) — printed on the customer receipt. */
+  orderNumber: number | null;
+  /** When the order was placed. Read-only — shown for context, never edited. */
+  orderDate: string | null;
   dueDate: string | null;
   estimatedCost: number;
   actualCost: number;
@@ -101,8 +105,10 @@ interface RawOrderItem {
 interface RawOrderComplete {
   order: {
     uid: string;
+    orderNumber: number | null;
     user: RawUser;
     status: string;
+    orderDate: string | null;
     dueDate: string | null;
     estimatedCost: number;
     actualCost: number;
@@ -158,6 +164,8 @@ export const getOrderDetails = (orderUid: string) =>
       customerName: o.user?.name ?? '—',
       customerMobile: o.user?.mobile ?? '',
       statusName: o.status ?? '',
+      orderNumber: o.orderNumber ?? null,
+      orderDate: o.orderDate ?? null,
       dueDate: o.dueDate ?? null,
       estimatedCost: o.estimatedCost ?? 0,
       actualCost: o.actualCost ?? 0,

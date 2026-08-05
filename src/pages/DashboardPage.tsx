@@ -206,6 +206,11 @@ export default function DashboardPage() {
             <NavCard emoji="🧵" title="Work" onClick={() => navigate('/work')} />
           </Col>
         )}
+        {can('reports', 'view') && (
+          <Col xs={24} sm={12} md={6} lg={5}>
+            <NavCard emoji="📊" title="Reports" onClick={() => navigate('/reports')} />
+          </Col>
+        )}
       </Row>
 
       {/* Order status breakdown */}

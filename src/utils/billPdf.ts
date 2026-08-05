@@ -5,18 +5,18 @@ import { STUDIO } from '../billConfig';
 import type { Bill } from '../api/bills';
 import { maskMobile } from './phone';
 
-const PRIMARY: [number, number, number] = [0, 121, 107]; // teal #009688
-const FONT = 'Hind'; // embedded Unicode font (supports the ₹ glyph)
+export const PRIMARY: [number, number, number] = [0, 121, 107]; // teal #009688
+export const FONT = 'Hind'; // embedded Unicode font (supports the ₹ glyph)
 
 // jsPDF needs to be told the format; a boutique logo may be PNG, JPEG or WebP.
-function imageFormat(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
+export function imageFormat(dataUrl: string): 'PNG' | 'JPEG' | 'WEBP' {
   const mime = dataUrl.slice(5, dataUrl.indexOf(';')).toLowerCase();
   if (mime.includes('jpeg') || mime.includes('jpg')) return 'JPEG';
   if (mime.includes('webp')) return 'WEBP';
   return 'PNG';
 }
 
-async function loadImageDataUrl(src: string): Promise<{ dataUrl: string; w: number; h: number } | null> {
+export async function loadImageDataUrl(src: string): Promise<{ dataUrl: string; w: number; h: number } | null> {
   try {
     const res = await fetch(src);
     const blob = await res.blob();
@@ -49,7 +49,7 @@ async function fetchFontBase64(src: string): Promise<string> {
 // Register the Unicode font so the rupee symbol renders. Falls back silently to
 // helvetica if the font can't be loaded (rupee would then be missing, but the
 // document still generates).
-async function registerFont(doc: jsPDF): Promise<boolean> {
+export async function registerFont(doc: jsPDF): Promise<boolean> {
   try {
     const [reg, bold] = await Promise.all([
       fetchFontBase64('/fonts/Hind-Regular.ttf'),
@@ -65,7 +65,7 @@ async function registerFont(doc: jsPDF): Promise<boolean> {
   }
 }
 
-const rupee = (n: number) =>
+export const rupee = (n: number) =>
   `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 interface BillPdfMeta {
@@ -164,7 +164,9 @@ export async function generateBillPdf(bill: Bill, meta: BillPdfMeta): Promise<Bl
     footStyles: { fillColor: [240, 240, 240], textColor: 20, fontStyle: 'bold' },
     columnStyles: {
       0: { cellWidth: 28, halign: 'center' },
-      1: { halign: 'left', cellWidth: 130 },
+      // Widened to match the Android bill; autoTable wraps rather than overflowing, so a
+      // long garment name gains a second line here instead of running into Comment.
+      1: { halign: 'left', cellWidth: 165 },
       2: { halign: 'left' },
       3: { halign: 'right', cellWidth: 100 },
     },
@@ -201,7 +203,7 @@ function drawInstagramGlyph(doc: jsPDF, x: number, y: number, s: number) {
 }
 
 // "Follow us on [Instagram glyph] @nupurdesignerstudio" — centered, clickable link.
-function drawInstagramFollow(doc: jsPDF, pageW: number, y: number, font: string) {
+export function drawInstagramFollow(doc: jsPDF, pageW: number, y: number, font: string) {
   const url = 'https://www.instagram.com/nupurdesignerstudio';
 
   doc.setFont(font, 'normal');

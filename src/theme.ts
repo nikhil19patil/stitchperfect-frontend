@@ -17,6 +17,29 @@ export const colors = {
   whatsapp: '#075E54',
 };
 
+/**
+ * Categorical series colors for charts, assigned in fixed slot order and never cycled.
+ * Validated for colorblind separation against the chart surface; slices also carry
+ * direct labels, which is what keeps the lighter hues readable.
+ *
+ * Fixed order matters: a filter that drops a series must not repaint the survivors,
+ * so a garment type keeps its color as the data changes.
+ */
+export const CHART_SERIES = [
+  '#2a78d6', // blue
+  '#eb6834', // orange
+  '#1baf7a', // aqua
+  '#eda100', // yellow
+  '#e87ba4', // magenta
+  '#008300', // green
+  '#4a3aa7', // violet
+];
+
+/** Stable color for a named category, by first-appearance index. */
+export function seriesColor(index: number): string {
+  return CHART_SERIES[index % CHART_SERIES.length];
+}
+
 // Order status colors (AntD Tag color names or hex)
 export const STATUS_COLORS: Record<string, string> = {
   not_started: '#6B7280',
