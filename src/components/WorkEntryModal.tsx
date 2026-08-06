@@ -79,7 +79,7 @@ export default function WorkEntryModal({ open, mode, entry, workTypes, members, 
         await createWorkEntry({ ...base, employeeUid: values.employeeUid ?? null, orderUid: values.orderUid ?? null });
         message.success('Work entry added');
       } else if (entry) {
-        await updateWorkEntry(entry.uid, base);
+        await updateWorkEntry(entry.uid, { ...base, orderUid: values.orderUid ?? null });
         message.success('Work entry updated');
       }
       onSaved();

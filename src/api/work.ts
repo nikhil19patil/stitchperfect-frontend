@@ -52,6 +52,8 @@ export interface UpdateWorkEntryPayload {
   quantity: number;
   amount: number | null;
   comments: string | null;
+  // Always sent: null unlinks the order. Omitting it leaves the existing link alone.
+  orderUid: string | null;
 }
 
 export const getWorkTypes = () =>
