@@ -4,7 +4,6 @@ export interface ReportTotals {
   billedAmount: number;
   billCount: number;
   averageBill: number;
-  orderValue: number;
   orderEstimatedValue: number;
   orderCount: number;
   ordersWithoutAmount: number;
@@ -14,7 +13,6 @@ export interface MonthlyPoint {
   month: number;
   label: string;
   billedAmount: number;
-  orderValue: number;
   orderCount: number;
 }
 

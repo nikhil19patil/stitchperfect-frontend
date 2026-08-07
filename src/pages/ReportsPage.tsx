@@ -52,7 +52,9 @@ function PageShell({ onBack, children }: { onBack: () => void; children: React.R
 }
 
 /** Shared tooltip so both charts read identically. */
-function ChartTooltip({ active, payload, label }: any) {
+// `currency` defaults to true because every series here was money until the by-month
+// chart gained an order-count option — a count rendered as "₹5" reads as five rupees.
+function ChartTooltip({ active, payload, label, currency = true }: any) {
   if (!active || !payload?.length) return null;
   return (
     <div
@@ -75,7 +77,7 @@ function ChartTooltip({ active, payload, label }: any) {
             }}
           />
           <span style={{ color: colors.textSecondary }}>{p.name}:</span>
-          <span style={{ fontWeight: 600 }}>{money(p.value)}</span>
+          <span style={{ fontWeight: 600 }}>{currency ? money(p.value) : p.value}</span>
         </div>
       ))}
     </div>
@@ -94,8 +96,8 @@ export default function ReportsPage() {
 
   const [year, setYear] = useState<number | undefined>(undefined);
   const [month, setMonth] = useState<number | null>(null);
-  // Billed and order value answer different questions and rarely agree, so they are
-  // switched rather than drawn on one plot — two y-scales on one chart would mislead.
+  // Rupees billed and number of orders are different units, so they are switched rather
+  // than drawn on one plot — two y-scales on one chart would mislead.
   const [measure, setMeasure] = useState<'billed' | 'orders'>('billed');
 
   const loadSummary = useCallback(async () => {
@@ -155,8 +157,7 @@ export default function ReportsPage() {
   const monthSeries = summary.byMonth.map((p) => ({
     label: p.label,
     Billed: p.billedAmount,
-    'Order value': p.orderValue,
-    orders: p.orderCount,
+    Orders: p.orderCount,
   }));
   const typeTotal = summary.byOrderType.reduce((s, d) => s + d.amount, 0);
 
@@ -229,7 +230,7 @@ export default function ReportsPage() {
 
       {/* Headline numbers — these are numbers, not charts */}
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        <Col xs={12} md={6}>
+        <Col xs={12} md={8}>
           <Card size="small">
             <Statistic
               title="Billed"
@@ -243,21 +244,7 @@ export default function ReportsPage() {
             </Text>
           </Card>
         </Col>
-        <Col xs={12} md={6}>
-          <Card size="small">
-            <Statistic
-              title="Order value"
-              value={t.orderValue}
-              precision={0}
-              prefix="₹"
-              valueStyle={{ fontSize: 22 }}
-            />
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {t.orderCount} {t.orderCount === 1 ? 'order' : 'orders'}
-            </Text>
-          </Card>
-        </Col>
-        <Col xs={12} md={6}>
+        <Col xs={12} md={8}>
           <Card size="small">
             <Statistic
               title="Average bill"
@@ -269,7 +256,7 @@ export default function ReportsPage() {
             <Text type="secondary" style={{ fontSize: 12 }}>per bill</Text>
           </Card>
         </Col>
-        <Col xs={12} md={6}>
+        <Col xs={12} md={8}>
           <Card size="small">
             <Statistic
               title="Estimated"
@@ -284,8 +271,8 @@ export default function ReportsPage() {
       </Row>
 
       {/*
-        Without this note a low "Order value" reads as a bad month rather than a data
-        gap. Only shown when it is actually the explanation.
+        Without this note a low "Billed" reads as a bad month rather than work that has
+        not been invoiced yet. Only shown when it is actually the explanation.
       */}
       {t.ordersWithoutAmount > 0 && (
         <Alert
@@ -293,8 +280,8 @@ export default function ReportsPage() {
           showIcon
           style={{ marginBottom: 16 }}
           message={
-            `${t.ordersWithoutAmount} of ${t.orderCount} orders in this period have no amount recorded, ` +
-            'so "Order value" is lower than the real total. Set the cost on an order to include it.'
+            `${t.ordersWithoutAmount} of ${t.orderCount} orders in this period have not been billed yet, ` +
+            'so "Billed" is lower than the work actually taken on. Generate a bill to include one.'
           }
         />
       )}
@@ -312,7 +299,7 @@ export default function ReportsPage() {
                 onChange={(v) => setMeasure(v as 'billed' | 'orders')}
                 options={[
                   { label: 'Billed', value: 'billed' },
-                  { label: 'Order value', value: 'orders' },
+                  { label: 'Orders', value: 'orders' },
                 ]}
               />
             }
@@ -333,9 +320,9 @@ export default function ReportsPage() {
                     tick={{ fontSize: 12, fill: colors.textSecondary }}
                     tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : String(v))}
                   />
-                  <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(0,0,0,0.04)' }} />
+                  <Tooltip content={<ChartTooltip currency={measure === 'billed'} />} cursor={{ fill: 'rgba(0,0,0,0.04)' }} />
                   <Bar
-                    dataKey={measure === 'billed' ? 'Billed' : 'Order value'}
+                    dataKey={measure === 'billed' ? 'Billed' : 'Orders'}
                     fill={measure === 'billed' ? seriesColor(0) : seriesColor(2)}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={38}
@@ -429,7 +416,7 @@ export default function ReportsPage() {
 
         {/* Top customers */}
         <Col xs={24} lg={14}>
-          <Card title="Top customers by order value" size="small">
+          <Card title="Top customers by billed amount" size="small">
             {summary.topCustomers.length === 0 ? (
               <Empty description="No orders in this period" image={Empty.PRESENTED_IMAGE_SIMPLE} />
             ) : (

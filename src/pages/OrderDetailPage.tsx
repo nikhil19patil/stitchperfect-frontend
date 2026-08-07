@@ -153,7 +153,6 @@ export default function OrderDetailPage() {
         userUid: order.userUid,
         dueDate: order.dueDate ?? dayjs().add(1, 'month').format('YYYY-MM-DDTHH:mm:ss'),
         estimatedCost: order.estimatedCost,
-        actualCost: order.actualCost,
         statusUid,
       });
       message.success('Status updated');
@@ -329,17 +328,11 @@ export default function OrderDetailPage() {
                 <Text type="secondary" style={{ fontSize: 13 }}>Due: {dayjs(order.dueDate).format('DD MMM YYYY')}</Text>
               </div>
             )}
-            {/* Costs were previously invisible on the web — editable but never shown. */}
+            {/* The estimate is the order's own figure; what it earned lives on its bills. */}
             <div style={{ marginTop: 6, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
               <Text style={{ fontSize: 13 }}>
                 <Text type="secondary" style={{ fontSize: 13 }}>Estimated: </Text>
                 ₹{order.estimatedCost.toLocaleString('en-IN')}
-              </Text>
-              <Text style={{ fontSize: 13 }}>
-                <Text type="secondary" style={{ fontSize: 13 }}>Actual: </Text>
-                <Text strong style={{ fontSize: 13, color: colors.primary }}>
-                  ₹{order.actualCost.toLocaleString('en-IN')}
-                </Text>
               </Text>
             </div>
           </div>

@@ -309,7 +309,6 @@ export default function MeasurementFormPage({ mode }: Props) {
           userUid: selectedCustomerUid!,
           dueDate: dueDate.format('YYYY-MM-DDTHH:mm:ss'),
           estimatedCost: estimatedCost ?? 0,
-          actualCost: 0,
         };
         const result = await createOrder(createPayload as never);
         if (result.orderItemUid) await uploadPendingImages(result.orderUid, result.orderItemUid);

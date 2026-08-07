@@ -57,7 +57,6 @@ export interface OrderDetails {
   orderDate: string | null;
   dueDate: string | null;
   estimatedCost: number;
-  actualCost: number;
   orderItems: OrderItem[];
 }
 
@@ -111,7 +110,6 @@ interface RawOrderComplete {
     orderDate: string | null;
     dueDate: string | null;
     estimatedCost: number;
-    actualCost: number;
     orderItems: RawOrderItem[];
   };
 }
@@ -168,7 +166,6 @@ export const getOrderDetails = (orderUid: string) =>
       orderDate: o.orderDate ?? null,
       dueDate: o.dueDate ?? null,
       estimatedCost: o.estimatedCost ?? 0,
-      actualCost: o.actualCost ?? 0,
       orderItems: (o.orderItems ?? []).map((it): OrderItem => ({
         uid: it.uid,
         orderType: it.orderType,
@@ -188,7 +185,6 @@ export interface UpdateOrderPayload {
   userUid: string;
   dueDate: string;
   estimatedCost: number;
-  actualCost: number;
   statusUid: string;
 }
 
@@ -253,7 +249,6 @@ export interface CreateOrderPayload {
   userUid: string;
   dueDate: string;
   estimatedCost: number;
-  actualCost: number;
   orderTypeUid: string;
   comment: string;
   nickname: string;

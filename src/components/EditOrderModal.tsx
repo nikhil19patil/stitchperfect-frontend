@@ -30,7 +30,6 @@ export default function EditOrderModal({ open, order, statuses, onClose, onSaved
   const [dueDate, setDueDate] = useState<Dayjs | null>(null);
   const [statusUid, setStatusUid] = useState<string | undefined>(undefined);
   const [estimatedCost, setEstimatedCost] = useState<number | null>(0);
-  const [actualCost, setActualCost] = useState<number | null>(0);
   const [saving, setSaving] = useState(false);
 
   // Re-seed every time the modal opens so a cancelled edit never leaks into the next one.
@@ -39,14 +38,12 @@ export default function EditOrderModal({ open, order, statuses, onClose, onSaved
     setDueDate(order.dueDate ? dayjs(order.dueDate) : null);
     setStatusUid(statuses.find((s) => s.status === order.statusName)?.uid);
     setEstimatedCost(order.estimatedCost);
-    setActualCost(order.actualCost);
   }, [open, order, statuses]);
 
   const currentStatusUid = statuses.find((s) => s.status === order.statusName)?.uid;
   const hasChanges =
     statusUid !== currentStatusUid ||
     (estimatedCost ?? 0) !== order.estimatedCost ||
-    (actualCost ?? 0) !== order.actualCost ||
     (dueDate ? dueDate.format('YYYY-MM-DD') : null) !==
       (order.dueDate ? dayjs(order.dueDate).format('YYYY-MM-DD') : null);
 
@@ -66,7 +63,6 @@ export default function EditOrderModal({ open, order, statuses, onClose, onSaved
         // The API takes a timestamp; the picker is date-only, so anchor to start of day.
         dueDate: dueDate.startOf('day').format('YYYY-MM-DDTHH:mm:ss'),
         estimatedCost: estimatedCost ?? 0,
-        actualCost: actualCost ?? 0,
         statusUid,
       });
       message.success('Order updated');
@@ -137,21 +133,8 @@ export default function EditOrderModal({ open, order, statuses, onClose, onSaved
           />
         </div>
 
-        <div>
-          <Text type="secondary" style={{ fontSize: 12 }}>Actual cost (₹)</Text>
-          <InputNumber
-            style={{ width: '100%', marginTop: 4 }}
-            value={actualCost}
-            onChange={setActualCost}
-            min={0}
-            precision={2}
-            inputMode="decimal"
-            placeholder="0.00"
-          />
-        </div>
-
         <Text type="secondary" style={{ fontSize: 12, color: colors.textSecondary }}>
-          Actual cost is what the revenue report counts for this order.
+          What this order earns is recorded on its bills, not here.
         </Text>
       </div>
     </Modal>
