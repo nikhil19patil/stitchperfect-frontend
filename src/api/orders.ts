@@ -131,10 +131,20 @@ export interface MeasurementPayload {
 export const getOrderTypes = () =>
   apiClient.get<OrderType[]>('/order-types').then((r) => r.data);
 
-export const searchOrders = (customerName: string, page = 0, size = 50): Promise<PagedOrders> =>
+export const searchOrders = (
+  customerName: string,
+  page = 0,
+  size = 50,
+  statusUid?: string,
+): Promise<PagedOrders> =>
   apiClient
     .get<RawPaged<RawOrderListItem>>('/orders', {
-      params: { customerName: customerName || undefined, pageNo: page, pageSize: size },
+      params: {
+        customerName: customerName || undefined,
+        statusUid: statusUid || undefined,
+        pageNo: page,
+        pageSize: size,
+      },
     })
     .then((r) => ({
       totalElements: r.data.totalElements,

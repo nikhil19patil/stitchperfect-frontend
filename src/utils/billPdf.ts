@@ -77,6 +77,8 @@ interface BillPdfMeta {
   logoUrl?: string | null;
   /** The boutique this bill belongs to; used for branding. */
   boutiqueName?: string | null;
+  /** Instagram handle (without @); the footer is omitted when absent. */
+  instagramHandle?: string | null;
 }
 
 export async function generateBillPdf(bill: Bill, meta: BillPdfMeta): Promise<Blob> {
@@ -176,7 +178,7 @@ export async function generateBillPdf(bill: Bill, meta: BillPdfMeta): Promise<Bl
 
   // ---- Footer: Instagram follow (centered, clickable) ----
   const afterTableY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
-  drawInstagramFollow(doc, pageW, afterTableY + 30, font);
+  drawInstagramFollow(doc, pageW, afterTableY + 30, font, meta.instagramHandle);
 
   return doc.output('blob');
 }
@@ -202,14 +204,24 @@ function drawInstagramGlyph(doc: jsPDF, x: number, y: number, s: number) {
   doc.circle(x + s * 0.73, y + s * 0.27, s * 0.055, 'F');
 }
 
-// "Follow us on [Instagram glyph] @nupurdesignerstudio" — centered, clickable link.
-export function drawInstagramFollow(doc: jsPDF, pageW: number, y: number, font: string) {
-  const url = 'https://www.instagram.com/nupurdesignerstudio';
+// "Follow us on [Instagram glyph] @handle" — centered, clickable link.
+// Draws nothing when the boutique has no Instagram handle, so the footer is omitted
+// rather than falling back to a default account.
+export function drawInstagramFollow(
+  doc: jsPDF,
+  pageW: number,
+  y: number,
+  font: string,
+  instagramHandle?: string | null,
+) {
+  const clean = instagramHandle?.trim().replace(/^@+/, '').trim();
+  if (!clean) return;
+  const url = `https://www.instagram.com/${clean}`;
 
   doc.setFont(font, 'normal');
   doc.setFontSize(10);
   const lead = 'Follow us on ';
-  const handle = '@nupurdesignerstudio';
+  const handle = `@${clean}`;
   const leadW = doc.getTextWidth(lead);
   const handleW = doc.getTextWidth(handle);
   const s = 14;

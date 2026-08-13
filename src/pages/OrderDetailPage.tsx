@@ -16,7 +16,7 @@ import { getBillsForOrder, deleteBill } from '../api/bills';
 import type { Bill } from '../api/bills';
 import { MEASUREMENT_MAPPINGS, FIELD_TO_API_KEY } from '../measurementMappings';
 import { colors, statusColor, orderTypeColor } from '../theme';
-import { openWhatsApp } from '../utils/whatsapp';
+import WhatsAppMessagesModal from '../components/WhatsAppMessagesModal';
 import { can, isSelfOnly } from '../permissions';
 import MaterialsModal from '../components/MaterialsModal';
 import BillFormModal from '../components/BillFormModal';
@@ -120,6 +120,7 @@ export default function OrderDetailPage() {
   const [sharingBillUid, setSharingBillUid] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
+  const [whatsappOpen, setWhatsappOpen] = useState(false);
   const selfOnly = isSelfOnly();
   // Sending is offered only when the browser can actually attach the file, and only to
   // staff — a customer has nobody to send their own bill to.
@@ -189,14 +190,19 @@ export default function OrderDetailPage() {
 
   // Fetched fresh each time: object-storage URLs expire and the logo can change.
   // Falls back to what login stored, and the generator falls back to the name.
-  const currentBoutiqueBranding = async (): Promise<{ logoUrl: string | null; boutiqueName: string | null }> => {
+  const currentBoutiqueBranding = async (): Promise<{
+    logoUrl: string | null;
+    boutiqueName: string | null;
+    instagramHandle: string | null;
+  }> => {
     try {
       const b = await getCurrentBoutique();
-      return { logoUrl: b.logoUrl ?? null, boutiqueName: b.name };
+      return { logoUrl: b.logoUrl ?? null, boutiqueName: b.name, instagramHandle: b.instagramHandle ?? null };
     } catch {
       return {
         logoUrl: localStorage.getItem('boutiqueLogoUrl') || null,
         boutiqueName: localStorage.getItem('boutiqueName'),
+        instagramHandle: null,
       };
     }
   };
@@ -375,7 +381,7 @@ export default function OrderDetailPage() {
             <Button
               icon={<WhatsAppOutlined />}
               style={{ color: colors.whatsapp, borderColor: colors.whatsapp }}
-              onClick={() => openWhatsApp(order.customerMobile)}
+              onClick={() => setWhatsappOpen(true)}
             >
               WhatsApp
             </Button>
@@ -509,6 +515,14 @@ export default function OrderDetailPage() {
         statuses={statuses}
         onClose={() => setEditOpen(false)}
         onSaved={load}
+      />
+
+      <WhatsAppMessagesModal
+        open={whatsappOpen}
+        onClose={() => setWhatsappOpen(false)}
+        customerName={order.customerName}
+        customerMobile={order.customerMobile}
+        boutiqueName={localStorage.getItem('boutiqueName')}
       />
     </div>
   );

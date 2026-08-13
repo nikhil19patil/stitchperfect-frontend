@@ -159,7 +159,7 @@ export default function Layout({ children }: { children: ReactNode }) {
                   maxWidth: 220,
                 }}
               >
-                {brandName || 'Nupur Designer Studio'}
+                {brandName || 'Stitch Perfect'}
               </span>
             ) : (
               // First load of the session: we do not yet know whether there is a logo.

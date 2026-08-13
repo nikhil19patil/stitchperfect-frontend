@@ -106,9 +106,9 @@ export default function LoginPage() {
               background: `radial-gradient(circle, ${colors.primaryLight}66 0%, transparent 70%)`,
             }}
           >
-            <img src="/app_logo.png" alt="Nupur Designer Studio" style={{ width: 112, height: 112, objectFit: 'contain' }} />
+            <img src="/app_logo.png" alt="Stitch Perfect" style={{ width: 112, height: 112, objectFit: 'contain' }} />
           </div>
-          <Title level={3} style={{ margin: 0, color: colors.primary }}>Nupur Designer Studio</Title>
+          <Title level={3} style={{ margin: 0, color: colors.primary }}>Stitch Perfect</Title>
           <Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
             {boutiques ? 'Select Boutique' : 'Login'}
           </Text>

@@ -21,6 +21,8 @@ interface ReceiptMeta {
   /** This boutique's own logo. When absent, its name is drawn in the logo's place. */
   logoUrl?: string | null;
   boutiqueName?: string | null;
+  /** Instagram handle (without @); the footer is omitted when absent. */
+  instagramHandle?: string | null;
   /** Reference photos are only included when the caller passes them. */
   includeImages?: boolean;
 }
@@ -249,7 +251,7 @@ export async function generateReceiptPdf(order: OrderDetails, meta: ReceiptMeta)
   doc.text('Please bring this receipt when collecting your order.', margin, y + 10);
   y += 24;
 
-  drawInstagramFollow(doc, pageW, Math.min(y + 16, pageH - margin - 10), font);
+  drawInstagramFollow(doc, pageW, Math.min(y + 16, pageH - margin - 10), font, meta.instagramHandle);
 
   return doc.output('blob');
 }

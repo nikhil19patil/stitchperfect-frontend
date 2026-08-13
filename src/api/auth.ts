@@ -21,6 +21,7 @@ export interface Boutique {
   name: string;
   status: string;
   logoUrl?: string | null;
+  instagramHandle?: string | null;
 }
 
 export const login = (mobile: string, password: string) =>
@@ -49,6 +50,18 @@ export const updateOwnProfile = (name: string) =>
 // and object-storage URLs expire.
 export const getCurrentBoutique = () =>
   apiClient.get<Boutique>('/v2/boutiques/current').then((r) => r.data);
+
+// A boutique's WhatsApp message templates, managed in the admin Boutique Settings.
+// Bodies use {customer}/{boutique} placeholders, substituted before sending.
+export interface WhatsappTemplate {
+  uid: string;
+  title: string;
+  body: string;
+  sortOrder: number;
+}
+
+export const getWhatsappTemplates = () =>
+  apiClient.get<WhatsappTemplate[]>('/v2/boutiques/whatsapp-templates').then((r) => r.data);
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
   apiClient.put('/users/me/password', { currentPassword, newPassword }).then((r) => r.data);

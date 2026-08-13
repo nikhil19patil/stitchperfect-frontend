@@ -1,7 +1,7 @@
 // Studio branding shown on the bill PDF header.
 // TODO: replace the contact/address with the real values.
 export const STUDIO = {
-  name: 'Nupur Designer Studio',
+  name: 'Stitch Perfect',
   logo: '/app_logo.png',
   // Right-aligned header block (address first, then phone), printed in order.
   contactLines: [

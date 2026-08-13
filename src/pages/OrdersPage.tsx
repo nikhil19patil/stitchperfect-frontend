@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Input, Card, Tag, Typography, Spin, Empty, Avatar, Button } from 'antd';
+import { Input, Card, Tag, Typography, Spin, Empty, Avatar, Button, Select } from 'antd';
 import { SearchOutlined, UserOutlined, PlusOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
-import { searchOrders } from '../api/orders';
-import type { OrderSummary } from '../api/orders';
+import { searchOrders, getOrderStatuses } from '../api/orders';
+import type { OrderSummary, OrderStatus } from '../api/orders';
 import { useDebounce } from '../hooks/useDebounce';
 import { colors, statusColor } from '../theme';
 import { can, isSelfOnly } from '../permissions';
@@ -20,9 +20,14 @@ function formatDate(iso: string | null): string {
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+// "in_progress" → "In Progress"
+const humanStatus = (s: string) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
 export default function OrdersPage() {
   const selfOnly = isSelfOnly();
   const [query, setQuery] = useState('');
+  const [statusUid, setStatusUid] = useState<string | undefined>(undefined);
+  const [statuses, setStatuses] = useState<OrderStatus[]>([]);
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -32,11 +37,16 @@ export default function OrdersPage() {
   const navigate = useNavigate();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  // Initial load / new search
+  // Status options for the filter, loaded once.
+  useEffect(() => {
+    getOrderStatuses().then(setStatuses).catch(() => setStatuses([]));
+  }, []);
+
+  // Initial load / new search — re-runs when the query or the status filter changes.
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    searchOrders(debouncedQuery, 0, PAGE_SIZE)
+    searchOrders(debouncedQuery, 0, PAGE_SIZE, statusUid)
       .then((data) => {
         if (cancelled) return;
         setOrders(data.content);
@@ -50,14 +60,14 @@ export default function OrdersPage() {
       })
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
-  }, [debouncedQuery]);
+  }, [debouncedQuery, statusUid]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore) return;
     setLoadingMore(true);
     try {
       const next = page + 1;
-      const data = await searchOrders(debouncedQuery, next, PAGE_SIZE);
+      const data = await searchOrders(debouncedQuery, next, PAGE_SIZE, statusUid);
       setOrders((prev) => {
         const seen = new Set(prev.map((o) => o.uid));
         const fresh = data.content.filter((o) => !seen.has(o.uid));
@@ -70,7 +80,7 @@ export default function OrdersPage() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, hasMore, page, debouncedQuery]);
+  }, [loadingMore, hasMore, page, debouncedQuery, statusUid]);
 
   // Infinite scroll via IntersectionObserver
   useEffect(() => {
@@ -91,13 +101,26 @@ export default function OrdersPage() {
       {/* Customers have no dashboard to go back to, and searching a list of their own
           orders by customer name would find only themselves. */}
       {selfOnly ? (
-        <Title level={4} style={{ margin: '4px 0 16px' }}>My Orders</Title>
+        <>
+          <Title level={4} style={{ margin: '4px 0 12px' }}>My Orders</Title>
+          <div style={{ marginBottom: 16 }}>
+            <Select
+              allowClear
+              size="large"
+              placeholder="All statuses"
+              value={statusUid}
+              onChange={(v) => setStatusUid(v)}
+              style={{ width: '100%', maxWidth: 240 }}
+              options={statuses.map((s) => ({ value: s.uid, label: humanStatus(s.status) }))}
+            />
+          </div>
+        </>
       ) : (
         <>
           <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/')} style={{ marginBottom: 8, paddingLeft: 0 }}>
             Dashboard
           </Button>
-          <div style={{ display: 'flex', gap: 12, marginBottom: 16 }}>
+          <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
             <Input
               size="large"
               placeholder="Search by customer name…"
@@ -112,6 +135,17 @@ export default function OrdersPage() {
                 Create
               </Button>
             )}
+          </div>
+          <div style={{ marginBottom: 16 }}>
+            <Select
+              allowClear
+              size="large"
+              placeholder="All statuses"
+              value={statusUid}
+              onChange={(v) => setStatusUid(v)}
+              style={{ width: '100%', maxWidth: 240 }}
+              options={statuses.map((s) => ({ value: s.uid, label: humanStatus(s.status) }))}
+            />
           </div>
         </>
       )}
