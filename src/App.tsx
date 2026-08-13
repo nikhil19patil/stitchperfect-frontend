@@ -1,16 +1,21 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { ConfigProvider, App as AntApp } from 'antd'
+import { ConfigProvider, App as AntApp, Spin } from 'antd'
 import { AuthProvider } from './context/AuthContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AppLayout } from './components/AppLayout'
 import { LoginPage } from './pages/LoginPage'
-import { RolesPage } from './pages/RolesPage'
-import { RoleDetailPage } from './pages/RoleDetailPage'
-import { UsersPage } from './pages/UsersPage'
-import { WorkTypesPage } from './pages/WorkTypesPage'
-import { BoutiquesPage } from './pages/BoutiquesPage'
-import { SuperAdminsPage } from './pages/SuperAdminsPage'
-import { BoutiqueSettingsPage } from './pages/BoutiqueSettingsPage'
+
+// Every protected page is route-split and loaded only when opened. These pages use named
+// exports, so each import is mapped to a `default` for React.lazy. LoginPage stays eager
+// as the entry point. Reduces the initial download to the shell + the first page hit.
+const RolesPage = lazy(() => import('./pages/RolesPage').then((m) => ({ default: m.RolesPage })))
+const RoleDetailPage = lazy(() => import('./pages/RoleDetailPage').then((m) => ({ default: m.RoleDetailPage })))
+const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })))
+const WorkTypesPage = lazy(() => import('./pages/WorkTypesPage').then((m) => ({ default: m.WorkTypesPage })))
+const BoutiquesPage = lazy(() => import('./pages/BoutiquesPage').then((m) => ({ default: m.BoutiquesPage })))
+const SuperAdminsPage = lazy(() => import('./pages/SuperAdminsPage').then((m) => ({ default: m.SuperAdminsPage })))
+const BoutiqueSettingsPage = lazy(() => import('./pages/BoutiqueSettingsPage').then((m) => ({ default: m.BoutiqueSettingsPage })))
 
 export default function App() {
   return (
@@ -25,25 +30,27 @@ export default function App() {
       <AntApp>
         <AuthProvider>
           <BrowserRouter>
-            <Routes>
-              <Route path="/login" element={<LoginPage />} />
-              <Route
-                element={
-                  <ProtectedRoute>
-                    <AppLayout />
-                  </ProtectedRoute>
-                }
-              >
-                <Route index element={<Navigate to="/roles" replace />} />
-                <Route path="/roles" element={<RolesPage />} />
-                <Route path="/roles/:uid" element={<RoleDetailPage />} />
-                <Route path="/users" element={<UsersPage />} />
-                <Route path="/work-types" element={<WorkTypesPage />} />
-                <Route path="/boutiques" element={<BoutiquesPage />} />
-                <Route path="/super-admins" element={<SuperAdminsPage />} />
-                <Route path="/settings" element={<BoutiqueSettingsPage />} />
-              </Route>
-            </Routes>
+            <Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Spin size="large" /></div>}>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route
+                  element={
+                    <ProtectedRoute>
+                      <AppLayout />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route index element={<Navigate to="/roles" replace />} />
+                  <Route path="/roles" element={<RolesPage />} />
+                  <Route path="/roles/:uid" element={<RoleDetailPage />} />
+                  <Route path="/users" element={<UsersPage />} />
+                  <Route path="/work-types" element={<WorkTypesPage />} />
+                  <Route path="/boutiques" element={<BoutiquesPage />} />
+                  <Route path="/super-admins" element={<SuperAdminsPage />} />
+                  <Route path="/settings" element={<BoutiqueSettingsPage />} />
+                </Route>
+              </Routes>
+            </Suspense>
           </BrowserRouter>
         </AuthProvider>
       </AntApp>
