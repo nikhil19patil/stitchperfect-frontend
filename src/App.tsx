@@ -3,6 +3,9 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ConfigProvider, App as AntApp, Spin } from 'antd';
 import type { ReactElement } from 'react';
 import LoginPage from './pages/LoginPage';
+import LandingPage from './pages/LandingPage';
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
+import TermsPage from './pages/TermsPage';
 import DashboardPage from './pages/DashboardPage';
 import OrdersPage from './pages/OrdersPage';
 import OrderDetailPage from './pages/OrderDetailPage';
@@ -80,6 +83,14 @@ function StaffOnly({ children }: { children: ReactElement }) {
   return <AppLayout>{children}</AppLayout>;
 }
 
+// The apex path serves two audiences from one build: a logged-out visitor to
+// stitchperfect.in gets the public marketing page; a logged-in staff member (the same
+// build is served at app.stitchperfect.in) gets their dashboard, exactly as before —
+// so every existing navigate('/') keeps landing on the app.
+function RootRoute() {
+  return localStorage.getItem('token') ? <Landing /> : <LandingPage />;
+}
+
 // Landing: dashboard if allowed, otherwise the first feature the user can view.
 function Landing() {
   if (isSelfOnly()) return <Navigate to="/orders" replace />;
@@ -106,7 +117,10 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/" element={<Landing />} />
+            {/* Public, unauthenticated pages served at the apex domain. */}
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/" element={<RootRoute />} />
             <Route path="/orders" element={<AppLayout><OrdersPage /></AppLayout>} />
             <Route path="/orders/new" element={<StaffOnly><MeasurementFormPage mode="create" /></StaffOnly>} />
             <Route path="/orders/:orderUid" element={<AppLayout><OrderDetailPage /></AppLayout>} />
