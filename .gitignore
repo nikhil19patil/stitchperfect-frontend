@@ -49,3 +49,5 @@ package-lock.json
 .env.production
 
 *.tar.gz
+
+dist/

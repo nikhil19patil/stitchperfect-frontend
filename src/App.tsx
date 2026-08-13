@@ -2,20 +2,21 @@ import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ConfigProvider, App as AntApp, Spin } from 'antd';
 import type { ReactElement } from 'react';
-import LoginPage from './pages/LoginPage';
+// LandingPage stays eager: it is the public first paint at the apex domain, so it must
+// render instantly with no chunk fetch. Every other page is route-split below and loaded
+// only when its route is opened — a logged-out visitor never downloads the app, and each
+// screen (Reports' charts, the order form's PDF code, etc.) is paid for only on demand.
 import LandingPage from './pages/LandingPage';
-import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
-import TermsPage from './pages/TermsPage';
-import DashboardPage from './pages/DashboardPage';
-import OrdersPage from './pages/OrdersPage';
-import OrderDetailPage from './pages/OrderDetailPage';
-import MeasurementFormPage from './pages/MeasurementFormPage';
-import CustomersPage from './pages/CustomersPage';
-import CustomerFormPage from './pages/CustomerFormPage';
-import WorkPage from './pages/WorkPage';
-// Split out: Reports is the only screen that needs the charting library, and it is a
-// bigger download than the rest of the app put together. Everyone else — including
-// customers, who cannot open it at all — should not pay for it on first load.
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const OrdersPage = lazy(() => import('./pages/OrdersPage'));
+const OrderDetailPage = lazy(() => import('./pages/OrderDetailPage'));
+const MeasurementFormPage = lazy(() => import('./pages/MeasurementFormPage'));
+const CustomersPage = lazy(() => import('./pages/CustomersPage'));
+const CustomerFormPage = lazy(() => import('./pages/CustomerFormPage'));
+const WorkPage = lazy(() => import('./pages/WorkPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 import Layout from './components/Layout';
 import { colors } from './theme';
@@ -115,33 +116,28 @@ export default function App() {
     >
       <AntApp>
         <BrowserRouter>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            {/* Public, unauthenticated pages served at the apex domain. */}
-            <Route path="/privacy" element={<PrivacyPolicyPage />} />
-            <Route path="/terms" element={<TermsPage />} />
-            <Route path="/" element={<RootRoute />} />
-            <Route path="/orders" element={<AppLayout><OrdersPage /></AppLayout>} />
-            <Route path="/orders/new" element={<StaffOnly><MeasurementFormPage mode="create" /></StaffOnly>} />
-            <Route path="/orders/:orderUid" element={<AppLayout><OrderDetailPage /></AppLayout>} />
-            <Route path="/orders/:orderUid/add-item" element={<StaffOnly><MeasurementFormPage mode="add" /></StaffOnly>} />
-            <Route path="/orders/:orderUid/edit-item/:orderItemUid" element={<StaffOnly><MeasurementFormPage mode="edit" /></StaffOnly>} />
-            <Route path="/customers" element={<StaffOnly><CustomersPage /></StaffOnly>} />
-            <Route path="/customers/new" element={<StaffOnly><CustomerFormPage mode="add" /></StaffOnly>} />
-            <Route path="/customers/:uid/edit" element={<StaffOnly><CustomerFormPage mode="edit" /></StaffOnly>} />
-            <Route path="/work" element={<StaffOnly><WorkPage /></StaffOnly>} />
-            <Route
-              path="/reports"
-              element={
-                <StaffOnly>
-                  <Suspense fallback={<div style={{ textAlign: 'center', padding: 60 }}><Spin size="large" /></div>}>
-                    <ReportsPage />
-                  </Suspense>
-                </StaffOnly>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          {/* One boundary for every route-split page: while a page's chunk downloads,
+              show a full-page spinner. LandingPage is eager, so the apex never waits. */}
+          <Suspense fallback={<div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Spin size="large" /></div>}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              {/* Public, unauthenticated pages served at the apex domain. */}
+              <Route path="/privacy" element={<PrivacyPolicyPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/" element={<RootRoute />} />
+              <Route path="/orders" element={<AppLayout><OrdersPage /></AppLayout>} />
+              <Route path="/orders/new" element={<StaffOnly><MeasurementFormPage mode="create" /></StaffOnly>} />
+              <Route path="/orders/:orderUid" element={<AppLayout><OrderDetailPage /></AppLayout>} />
+              <Route path="/orders/:orderUid/add-item" element={<StaffOnly><MeasurementFormPage mode="add" /></StaffOnly>} />
+              <Route path="/orders/:orderUid/edit-item/:orderItemUid" element={<StaffOnly><MeasurementFormPage mode="edit" /></StaffOnly>} />
+              <Route path="/customers" element={<StaffOnly><CustomersPage /></StaffOnly>} />
+              <Route path="/customers/new" element={<StaffOnly><CustomerFormPage mode="add" /></StaffOnly>} />
+              <Route path="/customers/:uid/edit" element={<StaffOnly><CustomerFormPage mode="edit" /></StaffOnly>} />
+              <Route path="/work" element={<StaffOnly><WorkPage /></StaffOnly>} />
+              <Route path="/reports" element={<StaffOnly><ReportsPage /></StaffOnly>} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </AntApp>
     </ConfigProvider>
