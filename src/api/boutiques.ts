@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { Boutique } from '../types'
+import type { Boutique, WhatsappTemplate } from '../types'
 
 // Boutiques for the logged-in user. No specific permission required —
 // super admins get every active boutique.
@@ -65,3 +65,26 @@ export const removeBoutiqueLogo = () =>
 // Rename or enable/disable a boutique (owner or super admin).
 export const updateBoutique = (id: number, name: string, status: 'active' | 'inactive') =>
   apiClient.put<Boutique>(`/v2/boutiques/${id}`, { name, status }).then((r) => r.data)
+
+// Set (or clear, with '') this boutique's Instagram handle. Returns the updated boutique.
+export const updateInstagramHandle = (instagramHandle: string) =>
+  apiClient
+    .put<Boutique>('/v2/boutiques/instagram-handle', { instagramHandle })
+    .then((r) => r.data)
+
+// WhatsApp message templates for the current boutique.
+export const getWhatsappTemplates = () =>
+  apiClient.get<WhatsappTemplate[]>('/v2/boutiques/whatsapp-templates').then((r) => r.data)
+
+export const createWhatsappTemplate = (title: string, body: string) =>
+  apiClient
+    .post<WhatsappTemplate>('/v2/boutiques/whatsapp-templates', { title, body })
+    .then((r) => r.data)
+
+export const updateWhatsappTemplate = (uid: string, title: string, body: string) =>
+  apiClient
+    .put<WhatsappTemplate>(`/v2/boutiques/whatsapp-templates/${uid}`, { title, body })
+    .then((r) => r.data)
+
+export const deleteWhatsappTemplate = (uid: string) =>
+  apiClient.delete(`/v2/boutiques/whatsapp-templates/${uid}`).then((r) => r.data)

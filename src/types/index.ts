@@ -35,6 +35,14 @@ export interface Boutique {
   name: string
   status: string
   logoUrl?: string | null
+  instagramHandle?: string | null
+}
+
+export interface WhatsappTemplate {
+  uid: string
+  title: string
+  body: string
+  sortOrder: number
 }
 
 export interface Permission {

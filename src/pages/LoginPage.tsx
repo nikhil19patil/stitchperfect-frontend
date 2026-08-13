@@ -98,8 +98,8 @@ export const LoginPage: React.FC = () => {
     >
       <Card style={{ width: '100%', maxWidth: 400, boxShadow: '0 8px 32px rgba(0,0,0,0.3)' }}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <Title level={3} style={{ margin: 0 }}>NDS Admin</Title>
-          <Text type="secondary">Nupur Designer Studio</Text>
+          <Title level={3} style={{ margin: 0 }}>Stitch Perfect</Title>
+          <Text type="secondary">Admin Console</Text>
         </div>
 
         {error && <Alert message={error} type="error" showIcon style={{ marginBottom: 16 }} />}

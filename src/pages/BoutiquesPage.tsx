@@ -229,7 +229,7 @@ export const BoutiquesPage: React.FC = () => {
             label="Boutique Name"
             rules={[{ required: true, message: 'Enter a boutique name' }, { min: 3, message: 'At least 3 characters' }]}
           >
-            <Input placeholder="e.g. Nupur Designer Studio — Wakad" autoFocus />
+            <Input placeholder="e.g. Stitch Perfect — Wakad" autoFocus />
           </Form.Item>
 
           <Form.Item label="First user (becomes boutique Admin)" style={{ marginBottom: 8 }}>
