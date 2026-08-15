@@ -41,6 +41,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
         <div style={{ display: 'flex', gap: 18, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
           <Link to="/privacy" style={{ color: colors.textSecondary }}>Privacy Policy</Link>
           <Link to="/terms" style={{ color: colors.textSecondary }}>Terms &amp; Conditions</Link>
+          <Link to="/delete-account" style={{ color: colors.textSecondary }}>Delete Account</Link>
           <a href="mailto:support@stitchperfect.in" style={{ color: colors.textSecondary }}>Contact</a>
         </div>
         <div>© {new Date().getFullYear()} Stitch Perfect. All rights reserved.</div>

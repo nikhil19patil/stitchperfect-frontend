@@ -10,6 +10,7 @@ import LandingPage from './pages/LandingPage';
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
+const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const OrdersPage = lazy(() => import('./pages/OrdersPage'));
 const OrderDetailPage = lazy(() => import('./pages/OrderDetailPage'));
@@ -124,6 +125,7 @@ export default function App() {
               {/* Public, unauthenticated pages served at the apex domain. */}
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/terms" element={<TermsPage />} />
+              <Route path="/delete-account" element={<DeleteAccountPage />} />
               <Route path="/" element={<RootRoute />} />
               <Route path="/orders" element={<AppLayout><OrdersPage /></AppLayout>} />
               <Route path="/orders/new" element={<StaffOnly><MeasurementFormPage mode="create" /></StaffOnly>} />
