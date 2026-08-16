@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import type { Boutique, WhatsappTemplate } from '../types'
+import type { Boutique, WhatsappTemplate, BoutiquePayment } from '../types'
 
 // Boutiques for the logged-in user. No specific permission required —
 // super admins get every active boutique.
@@ -65,6 +65,22 @@ export const removeBoutiqueLogo = () =>
 // Rename or enable/disable a boutique (owner or super admin).
 export const updateBoutique = (id: number, name: string, status: 'active' | 'inactive') =>
   apiClient.put<Boutique>(`/v2/boutiques/${id}`, { name, status }).then((r) => r.data)
+
+// ── Subscription (super admin only) ──
+
+// Record an offline payment and extend the expiry. Returns the updated boutique.
+export const recordPayment = (
+  id: number,
+  payload: { amount: number; paidOn: string; method?: string; note?: string; extendsTo: string },
+) => apiClient.post<Boutique>(`/v2/boutiques/${id}/payments`, payload).then((r) => r.data)
+
+// Set/override the subscription expiry directly.
+export const setExpiry = (id: number, expiryDate: string) =>
+  apiClient.put<Boutique>(`/v2/boutiques/${id}/subscription`, { expiryDate }).then((r) => r.data)
+
+// Payment history for a boutique (keyed by uid).
+export const getPayments = (uid: string) =>
+  apiClient.get<BoutiquePayment[]>(`/v2/boutiques/${uid}/payments`).then((r) => r.data)
 
 // Set (or clear, with '') this boutique's Instagram handle. Returns the updated boutique.
 export const updateInstagramHandle = (instagramHandle: string) =>

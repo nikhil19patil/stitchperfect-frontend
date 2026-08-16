@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react'
 import {
   Card, Table, Button, Space, Tag, Typography, message, Modal, Form, Input, Select, Alert, Popconfirm, Tooltip, Radio,
+  DatePicker, InputNumber, List, Divider,
 } from 'antd'
-import { ShopOutlined, PlusOutlined, EditOutlined, StopOutlined, CheckCircleOutlined } from '@ant-design/icons'
+import {
+  ShopOutlined, PlusOutlined, EditOutlined, StopOutlined, CheckCircleOutlined, DollarOutlined,
+} from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
-import { getAllBoutiques, createBoutique, updateBoutique } from '../api/boutiques'
+import dayjs from 'dayjs'
+import {
+  getAllBoutiques, createBoutique, updateBoutique, recordPayment, setExpiry, getPayments,
+} from '../api/boutiques'
 import { getAllStaff } from '../api/users'
 import { useAuth } from '../context/AuthContext'
-import type { Boutique, UserResponse } from '../types'
+import type { Boutique, UserResponse, BoutiquePayment } from '../types'
 
 const { Title, Text } = Typography
 
@@ -95,6 +101,73 @@ export const BoutiquesPage: React.FC = () => {
     }
   }
 
+  // ── Subscription management ──
+  const [subTarget, setSubTarget] = useState<Boutique | null>(null)
+  const [subForm] = Form.useForm()
+  const [savingPayment, setSavingPayment] = useState(false)
+  const [payments, setPayments] = useState<BoutiquePayment[]>([])
+  const [payLoading, setPayLoading] = useState(false)
+
+  const openSubscription = async (b: Boutique) => {
+    setSubTarget(b)
+    subForm.setFieldsValue({
+      amount: undefined,
+      paidOn: dayjs(),
+      // Default the new expiry to a month after the current one (or a month from today).
+      extendsTo: b.subscriptionExpiryDate ? dayjs(b.subscriptionExpiryDate).add(1, 'month') : dayjs().add(1, 'month'),
+      method: undefined,
+      note: undefined,
+    })
+    setPayments([])
+    setPayLoading(true)
+    try {
+      setPayments(await getPayments(b.uid))
+    } catch {
+      /* history is best-effort */
+    } finally {
+      setPayLoading(false)
+    }
+  }
+
+  const handleRecordPayment = async () => {
+    if (!subTarget) return
+    let values: any
+    try {
+      values = await subForm.validateFields()
+    } catch {
+      return
+    }
+    setSavingPayment(true)
+    try {
+      const updated = await recordPayment(subTarget.id, {
+        amount: values.amount,
+        paidOn: values.paidOn.format('YYYY-MM-DD'),
+        method: values.method?.trim() || undefined,
+        note: values.note?.trim() || undefined,
+        extendsTo: values.extendsTo.format('YYYY-MM-DD'),
+      })
+      message.success(`Payment recorded — subscription active until ${dayjs(updated.subscriptionExpiryDate).format('DD MMM YYYY')}`)
+      setSubTarget(null)
+      fetchData()
+    } catch (err: any) {
+      message.error(err.response?.data?.message ?? 'Failed to record payment')
+    } finally {
+      setSavingPayment(false)
+    }
+  }
+
+  const handleSetExpiry = async (date: dayjs.Dayjs | null) => {
+    if (!subTarget || !date) return
+    try {
+      await setExpiry(subTarget.id, date.format('YYYY-MM-DD'))
+      message.success('Expiry updated')
+      setSubTarget(null)
+      fetchData()
+    } catch (err: any) {
+      message.error(err.response?.data?.message ?? 'Failed to update expiry')
+    }
+  }
+
   const handleToggleStatus = async (b: Boutique) => {
     const next = b.status === 'active' ? 'inactive' : 'active'
     try {
@@ -139,8 +212,24 @@ export const BoutiquesPage: React.FC = () => {
       ),
     },
     {
+      title: 'Subscription',
+      width: 170,
+      render: (_, b) => {
+        const active = b.subscriptionActive
+        const expiry = b.subscriptionExpiryDate ? dayjs(b.subscriptionExpiryDate) : null
+        return (
+          <div>
+            <Tag color={active ? 'green' : 'volcano'}>{active ? 'Active' : 'Expired'}</Tag>
+            <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>
+              {expiry ? `${active ? 'until' : 'expired'} ${expiry.format('DD MMM YYYY')}` : 'not set'}
+            </div>
+          </div>
+        )
+      },
+    },
+    {
       title: 'Actions',
-      width: 320,
+      width: 400,
       render: (_, b) => (
         <Space wrap>
           {b.uid === auth.boutiqueUid ? (
@@ -150,6 +239,9 @@ export const BoutiquesPage: React.FC = () => {
               Switch to this
             </Button>
           )}
+          <Button size="small" icon={<DollarOutlined />} onClick={() => openSubscription(b)}>
+            Subscription
+          </Button>
           <Button
             size="small"
             icon={<EditOutlined />}
@@ -315,6 +407,102 @@ export const BoutiquesPage: React.FC = () => {
             <Input autoFocus />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Manage subscription */}
+      <Modal
+        title={<Space><DollarOutlined /><span>Subscription — {subTarget?.name}</span></Space>}
+        open={!!subTarget}
+        onOk={handleRecordPayment}
+        onCancel={() => setSubTarget(null)}
+        confirmLoading={savingPayment}
+        okText="Record Payment"
+        width={560}
+        destroyOnClose
+      >
+        {subTarget && (
+          <Alert
+            style={{ marginBottom: 16 }}
+            type={subTarget.subscriptionActive ? 'success' : 'warning'}
+            showIcon
+            message={
+              subTarget.subscriptionActive
+                ? `Active until ${dayjs(subTarget.subscriptionExpiryDate).format('DD MMM YYYY')}`
+                : subTarget.subscriptionExpiryDate
+                  ? `Expired on ${dayjs(subTarget.subscriptionExpiryDate).format('DD MMM YYYY')} — this boutique is view-only`
+                  : 'No subscription set — this boutique is view-only'
+            }
+          />
+        )}
+
+        <Text strong>Record an offline payment</Text>
+        <Form form={subForm} layout="vertical" style={{ marginTop: 12 }}>
+          <Space style={{ display: 'flex' }} align="start">
+            <Form.Item
+              name="amount"
+              label="Amount (₹)"
+              rules={[{ required: true, message: 'Enter the amount' }]}
+              style={{ flex: 1 }}
+            >
+              <InputNumber min={0} style={{ width: '100%' }} placeholder="0" />
+            </Form.Item>
+            <Form.Item name="paidOn" label="Paid on" rules={[{ required: true }]} style={{ flex: 1 }}>
+              <DatePicker style={{ width: '100%' }} format="DD MMM YYYY" />
+            </Form.Item>
+            <Form.Item
+              name="extendsTo"
+              label="Extend subscription to"
+              rules={[{ required: true, message: 'Pick the new expiry' }]}
+              style={{ flex: 1 }}
+            >
+              <DatePicker style={{ width: '100%' }} format="DD MMM YYYY" />
+            </Form.Item>
+          </Space>
+          <Space style={{ display: 'flex' }} align="start">
+            <Form.Item name="method" label="Method (optional)" style={{ flex: 1 }}>
+              <Input placeholder="Cash / UPI / Bank" />
+            </Form.Item>
+            <Form.Item name="note" label="Note (optional)" style={{ flex: 2 }}>
+              <Input placeholder="e.g. 1 year renewal" />
+            </Form.Item>
+          </Space>
+        </Form>
+
+        <details style={{ marginBottom: 8 }}>
+          <summary style={{ cursor: 'pointer', color: '#888', fontSize: 13 }}>
+            Correct expiry without recording a payment
+          </summary>
+          <Space style={{ marginTop: 8 }}>
+            <DatePicker
+              format="DD MMM YYYY"
+              defaultValue={subTarget?.subscriptionExpiryDate ? dayjs(subTarget.subscriptionExpiryDate) : undefined}
+              onChange={handleSetExpiry}
+            />
+            <Text type="secondary" style={{ fontSize: 12 }}>Pick a date to set it directly</Text>
+          </Space>
+        </details>
+
+        <Divider style={{ margin: '12px 0' }} />
+        <Text strong>Payment history</Text>
+        <List
+          size="small"
+          loading={payLoading}
+          locale={{ emptyText: 'No payments recorded yet' }}
+          dataSource={payments}
+          style={{ marginTop: 8, maxHeight: 220, overflow: 'auto' }}
+          renderItem={(p) => (
+            <List.Item>
+              <List.Item.Meta
+                title={`₹${p.amount.toLocaleString('en-IN')} — ${dayjs(p.paidOn).format('DD MMM YYYY')}${p.method ? ` (${p.method})` : ''}`}
+                description={
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    Extended to {dayjs(p.extendsTo).format('DD MMM YYYY')}{p.note ? ` · ${p.note}` : ''}
+                  </Text>
+                }
+              />
+            </List.Item>
+          )}
+        />
       </Modal>
     </>
   )

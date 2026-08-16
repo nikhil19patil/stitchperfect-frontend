@@ -36,6 +36,18 @@ export interface Boutique {
   status: string
   logoUrl?: string | null
   instagramHandle?: string | null
+  subscriptionExpiryDate?: string | null
+  subscriptionActive?: boolean
+}
+
+export interface BoutiquePayment {
+  uid: string
+  amount: number
+  paidOn: string
+  method?: string | null
+  note?: string | null
+  extendsTo: string
+  createdAt: string
 }
 
 export interface WhatsappTemplate {
