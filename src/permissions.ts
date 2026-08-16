@@ -39,6 +39,21 @@ export function clearPermissions() {
   localStorage.removeItem(STORAGE_KEY);
 }
 
+// ── Subscription state ──
+// When the boutique's subscription has lapsed it runs view-only: the backend already
+// rejects writes with 403; this mirrors that in the UI so add/edit/delete controls are
+// hidden rather than failing silently. Persisted so it is known immediately on reload;
+// defaults to active until we learn otherwise (the server is the real gate).
+const SUBSCRIPTION_KEY = 'subscriptionActive';
+
+export function setSubscriptionActive(active: boolean) {
+  localStorage.setItem(SUBSCRIPTION_KEY, active ? '1' : '0');
+}
+
+export function isSubscriptionActive(): boolean {
+  return localStorage.getItem(SUBSCRIPTION_KEY) !== '0';
+}
+
 // Fetch the current user's permissions for a boutique and cache them.
 export async function loadPermissions(boutiqueUid: string): Promise<void> {
   try {
@@ -73,6 +88,9 @@ const SELF_VIEWABLE = ['orders', 'bills', 'measurements'];
  * if permissions haven't been loaded, allow (server still enforces).
  */
 export function can(feature: string, action: string): boolean {
+  // View-only when the subscription has lapsed: every non-view action is denied, exactly
+  // as the backend does by stripping non-":view" authorities.
+  if (action !== 'view' && !isSubscriptionActive()) return false;
   const perms = read();
   if (!perms) return true;
   // Self-scoped users hold only `self:view`, but the pages gate on the ordinary

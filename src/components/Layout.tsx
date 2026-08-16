@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Layout as AntLayout, Button, Dropdown, Select } from 'antd';
+import { Layout as AntLayout, Button, Dropdown, Select, Alert } from 'antd';
 import { LogoutOutlined, UserOutlined, LockOutlined, ShopOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { colors } from '../theme';
-import { clearPermissions, loadPermissions } from '../permissions';
+import { clearPermissions, loadPermissions, isSubscriptionActive, setSubscriptionActive } from '../permissions';
 import { getAccessibleBoutiques, getCurrentBoutique } from '../api/auth';
 import type { Boutique } from '../api/auth';
 import ChangePasswordModal from './ChangePasswordModal';
@@ -36,6 +37,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   // as a placeholder for a logo that is about to appear.
   const [brandingKnown, setBrandingKnown] = useState(cachedLogo !== null);
   const [brandName, setBrandName] = useState<string>(localStorage.getItem('boutiqueName') ?? '');
+  // View-only when the boutique's subscription has lapsed.
+  const [subExpired, setSubExpired] = useState(!isSubscriptionActive());
+  const [subExpiryDate, setSubExpiryDate] = useState<string | null>(null);
 
   useEffect(() => {
     // Still refreshed in the background: object-storage URLs expire and the logo can
@@ -50,6 +54,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           localStorage.setItem('boutiqueName', b.name);
         }
         localStorage.setItem('boutiqueLogoUrl', b.logoUrl ?? '');
+        // Keep the subscription gate in sync so write controls hide when it lapses.
+        const active = b.subscriptionActive !== false;
+        setSubscriptionActive(active);
+        setSubExpired(!active);
+        setSubExpiryDate(b.subscriptionExpiryDate ?? null);
       })
       .catch(() => {
         // Keep whatever is on screen — a failed refresh should not blank the header.
@@ -194,6 +203,19 @@ export default function Layout({ children }: { children: ReactNode }) {
           </Dropdown>
         </div>
       </Header>
+      {subExpired && (
+        <Alert
+          type="warning"
+          showIcon
+          banner
+          message="Subscription expired — view only"
+          description={
+            subExpiryDate
+              ? `This boutique's subscription lapsed on ${dayjs(subExpiryDate).format('DD MMM YYYY')}. You can view data, but adding, editing and deleting are disabled until it is renewed. Please contact your administrator.`
+              : 'This boutique has no active subscription. You can view data, but adding, editing and deleting are disabled. Please contact your administrator.'
+          }
+        />
+      )}
       <Content style={{ padding: '16px 0' }}>{children}</Content>
       <ChangePasswordModal open={showChangePassword} onClose={() => setShowChangePassword(false)} />
       <SetYourNameModal />

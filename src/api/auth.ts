@@ -22,6 +22,8 @@ export interface Boutique {
   status: string;
   logoUrl?: string | null;
   instagramHandle?: string | null;
+  subscriptionExpiryDate?: string | null;
+  subscriptionActive?: boolean;
 }
 
 export const login = (mobile: string, password: string) =>
