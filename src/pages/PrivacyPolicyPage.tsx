@@ -17,7 +17,7 @@ export default function PrivacyPolicyPage() {
           This Privacy Policy explains how Stitch Perfect (“we”, “us”, the “App”), operated by
           <Text strong> FreedoTrips </Text>, collects, uses and protects information when
           boutiques and their staff use our tailoring and boutique management application and
-          website at stitchperfect.in and app.stitchperfect.in.
+          website at stitchperfect.in.
         </Paragraph>
 
         <Title level={4}>1. Who uses the App</Title>
@@ -103,9 +103,7 @@ export default function PrivacyPolicyPage() {
         <Title level={4}>10. Contact us</Title>
         <Paragraph>
           For any questions about this Privacy Policy or your information, contact us at{' '}
-          <a href="mailto:nikhil@freedotrips.com">nikhil@freedotrips.com</a>
-          {''}, or by post at{' '}
-          <Text strong>Ojasvi, Survey no 94, Ravet, Pune 412101</Text>.
+          <a href="mailto:nikhil@freedotrips.com">nikhil@freedotrips.com</a>.
         </Paragraph>
       </div>
     </PublicShell>
