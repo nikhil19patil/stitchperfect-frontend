@@ -72,6 +72,10 @@ ssh -i $SSH_KEY $REMOTE_USER@$SERVER_IP << EOF
   sudo rm -rf "$STAGING_DIR"
   sudo chown -R ubuntu:ubuntu $LIVE_DIR
 
+  echo "🔐 Normalizing permissions (dirs 755, files 644) so nginx can read every asset..."
+  sudo find "$LIVE_DIR" -type d -exec chmod 755 {} +
+  sudo find "$LIVE_DIR" -type f -exec chmod 644 {} +
+
   echo "🔄 Reloading nginx..."
   sudo nginx -t && sudo systemctl reload nginx
 
