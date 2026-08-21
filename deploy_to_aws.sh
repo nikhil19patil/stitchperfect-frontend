@@ -10,12 +10,16 @@ SSH_KEY="~/.ssh/aws_lightsail.pem"
 REMOTE_USER="ubuntu"
 REMOTE_HOME="/home/ubuntu"
 
-DOMAIN="measure.stitchperfect.in"
-ARTIFACT_NAME="stitchperfect-measure-build.tar.gz"
+# App is served at the apex domain; nginx root is /var/www/stitchperfect/dist
+# (the old measure.stitchperfect.in subdomain has been discontinued).
+# The build artifact contains a top-level dist/, so LIVE_DIR is its PARENT —
+# rsync lands the app at $LIVE_DIR/dist, matching the nginx root.
+DOMAIN="stitchperfect.in"
+ARTIFACT_NAME="stitchperfect-app-build.tar.gz"
 
-STAGING_DIR="$REMOTE_HOME/stitchperfect-measure-new"
-LIVE_DIR="/var/www/stitchperfect-measure"
-OLD_DIR="/var/www/stitchperfect-measure-old"
+STAGING_DIR="$REMOTE_HOME/stitchperfect-app-new"
+LIVE_DIR="/var/www/stitchperfect"
+OLD_DIR="/var/www/stitchperfect-old"
 
 echo "🚀 Deploying StitchPerfect Measurements to AWS Lightsail..."
 echo "----------------------------------------"
@@ -75,6 +79,10 @@ ssh -i $SSH_KEY $REMOTE_USER@$SERVER_IP << EOF
   sudo rsync -a --delete "$STAGING_DIR/" "$LIVE_DIR/"
 
   sudo chown -R ubuntu:ubuntu "$LIVE_DIR"
+
+  echo "🔐 Normalizing permissions (dirs 755, files 644) so nginx can read every asset..."
+  sudo find "$LIVE_DIR" -type d -exec chmod 755 {} +
+  sudo find "$LIVE_DIR" -type f -exec chmod 644 {} +
 
   rm -rf "$STAGING_DIR"
 
