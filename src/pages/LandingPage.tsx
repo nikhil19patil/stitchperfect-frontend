@@ -41,14 +41,18 @@ export default function LandingPage() {
           work tracking and customer messaging in a single app.
         </Paragraph>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <Button size="large" onClick={() => navigate('/login')}
+          <Button size="large" onClick={() => navigate('/signup')}
             style={{ background: '#fff', color: colors.primary, border: 'none', fontWeight: 600 }}>
+            Create your own boutique
+          </Button>
+          <Button size="large" ghost onClick={() => navigate('/login')}
+            style={{ borderColor: '#fff', color: '#fff' }}>
             Login to your account
           </Button>
+        </div>
+        <div style={{ marginTop: 16 }}>
           <a href="https://play.google.com/store/apps/details?id=com.nupurdesignerboutique" target="_blank" rel="noreferrer">
-            <Button size="large" ghost style={{ borderColor: '#fff', color: '#fff' }}>
-              Get it on Google Play
-            </Button>
+            <Text style={{ color: '#ffffffcc', textDecoration: 'underline' }}>Get it on Google Play</Text>
           </a>
         </div>
       </section>
@@ -78,9 +82,12 @@ export default function LandingPage() {
       <section style={{ background: '#fff', padding: '48px 20px', textAlign: 'center' }}>
         <Title level={4} style={{ color: colors.textPrimary, marginBottom: 8 }}>Ready to get started?</Title>
         <Paragraph style={{ color: colors.textSecondary, marginBottom: 20 }}>
-          Log in to your boutique account to manage your orders.
+          Create your own boutique with a free 3-day trial, or log in to your existing account.
         </Paragraph>
-        <Button type="primary" size="large" onClick={() => navigate('/login')}>Login</Button>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <Button type="primary" size="large" onClick={() => navigate('/signup')}>Create your own boutique</Button>
+          <Button size="large" onClick={() => navigate('/login')}>Login</Button>
+        </div>
       </section>
     </PublicShell>
   );

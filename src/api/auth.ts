@@ -29,6 +29,27 @@ export interface Boutique {
 export const login = (mobile: string, password: string) =>
   apiClient.post<LoginResponse>('/users/login', { mobile, password }).then((r) => r.data);
 
+export interface BoutiqueSignupPayload {
+  boutiqueName: string;
+  ownerName: string;
+  mobile: string;
+  password: string;
+  email?: string;
+}
+
+export interface BoutiqueSignupResponse {
+  boutiqueUid: string;
+  boutiqueName: string;
+  mobile: string;
+  trialEndsOn?: string | null;
+  message: string;
+}
+
+// Public self-service signup: creates a new boutique with the caller as its first Admin,
+// on a free trial. No auth. The caller then logs in with the same credentials.
+export const signupBoutique = (payload: BoutiqueSignupPayload) =>
+  apiClient.post<BoutiqueSignupResponse>('/v2/boutiques/signup', payload).then((r) => r.data);
+
 // Lists boutiques for the logged-in user. Uses /my (no permission required, works
 // for any authenticated user) rather than /accessible (which needs boutique-settings:view
 // and 403s for restricted roles like Viewer).
