@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Form, Input, Button, Card, Typography, Alert, Select } from 'antd';
-import { ShopOutlined } from '@ant-design/icons';
+import { ShopOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { login, getAccessibleBoutiques, getMyBoutiquesIncludingInactive } from '../api/auth';
 import type { Boutique } from '../api/auth';
 import { loadPermissions } from '../permissions';
 import { colors } from '../theme';
+import PublicShell from '../components/PublicShell';
 
 const { Title, Text } = Typography;
 
@@ -91,8 +92,28 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: colors.backgroundLight }}>
-      <Card style={{ width: 380, boxShadow: '0 2px 16px rgba(0,0,0,0.1)', borderRadius: 16 }}>
+    <PublicShell>
+      <section
+        style={{
+          background: `linear-gradient(135deg, ${colors.primary} 0%, ${colors.primaryDark} 100%)`,
+          minHeight: 'calc(100vh - 150px)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '40px 20px',
+        }}
+      >
+        <div style={{ width: '100%', maxWidth: 380 }}>
+          <Button
+            type="text"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate('/')}
+            style={{ color: '#fff', paddingLeft: 0, marginBottom: 12 }}
+          >
+            Back to home
+          </Button>
+          <Card style={{ width: '100%', boxShadow: '0 10px 30px rgba(0,0,0,0.18)', borderRadius: 16 }}>
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <div
             style={{
@@ -155,7 +176,9 @@ export default function LoginPage() {
             </Button>
           </Form>
         )}
-      </Card>
-    </div>
+          </Card>
+        </div>
+      </section>
+    </PublicShell>
   );
 }
