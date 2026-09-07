@@ -9,6 +9,7 @@ import type { ReactElement } from 'react';
 import LandingPage from './pages/LandingPage';
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const SignupPage = lazy(() => import('./pages/SignupPage'));
+const ImpersonatePage = lazy(() => import('./pages/ImpersonatePage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage'));
@@ -124,6 +125,7 @@ export default function App() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignupPage />} />
+              <Route path="/impersonate" element={<ImpersonatePage />} />
               {/* Public, unauthenticated pages served at the apex domain. */}
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/terms" element={<TermsPage />} />

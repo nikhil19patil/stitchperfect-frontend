@@ -17,6 +17,9 @@ export default function SetYourNameModal() {
   const [form] = Form.useForm();
 
   useEffect(() => {
+    // Never prompt while a super admin is impersonating a boutique — the name isn't the
+    // impersonated account's to set, and saving would rename the super admin's own profile.
+    if (localStorage.getItem('impersonating') === '1') return;
     const name = (localStorage.getItem('userName') ?? '').trim();
     if (!name) setOpen(true);
   }, []);

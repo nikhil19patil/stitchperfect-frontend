@@ -54,8 +54,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           localStorage.setItem('boutiqueName', b.name);
         }
         localStorage.setItem('boutiqueLogoUrl', b.logoUrl ?? '');
-        // Keep the subscription gate in sync so write controls hide when it lapses.
-        const active = b.subscriptionActive !== false;
+        // Keep the subscription gate in sync so write controls hide when it lapses —
+        // except while a super admin is impersonating, when full access is kept so they
+        // can actually fix issues even on an expired/inactive boutique.
+        const impersonating = localStorage.getItem('impersonating') === '1';
+        const active = impersonating || b.subscriptionActive !== false;
         setSubscriptionActive(active);
         setSubExpired(!active);
         setSubExpiryDate(b.subscriptionExpiryDate ?? null);
@@ -203,6 +206,19 @@ export default function Layout({ children }: { children: ReactNode }) {
           </Dropdown>
         </div>
       </Header>
+      {localStorage.getItem('impersonating') === '1' && (
+        <Alert
+          type="info"
+          showIcon
+          banner
+          message={`Impersonating ${brandName || 'this boutique'} (admin) — you are viewing and acting as this boutique.`}
+          action={
+            <Button size="small" danger onClick={logout}>
+              Exit impersonation
+            </Button>
+          }
+        />
+      )}
       {subExpired && (
         <Alert
           type="warning"
