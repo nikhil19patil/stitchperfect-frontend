@@ -5,11 +5,12 @@ import {
 } from 'antd'
 import {
   ShopOutlined, PlusOutlined, EditOutlined, StopOutlined, CheckCircleOutlined, DollarOutlined,
+  DeleteOutlined, LoginOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import {
-  getAllBoutiques, createBoutique, updateBoutique, recordPayment, setExpiry, getPayments,
+  getAllBoutiques, createBoutique, updateBoutique, recordPayment, setExpiry, getPayments, deleteBoutique,
 } from '../api/boutiques'
 import { getAllStaff } from '../api/users'
 import { useAuth } from '../context/AuthContext'
@@ -39,6 +40,10 @@ export const BoutiquesPage: React.FC = () => {
   const [editTarget, setEditTarget] = useState<Boutique | null>(null)
   const [saving, setSaving] = useState(false)
   const [editForm] = Form.useForm()
+
+  const [deleteTarget, setDeleteTarget] = useState<Boutique | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteForm] = Form.useForm()
 
   const fetchData = async () => {
     setLoading(true)
@@ -179,6 +184,44 @@ export const BoutiquesPage: React.FC = () => {
     }
   }
 
+  // Impersonate: open the boutique-facing measurement app already signed in as the current
+  // super admin, scoped to this boutique. The session is handed over in the URL fragment
+  // (never sent to the server). The measurement app installs it at /impersonate.
+  const impersonate = (b: Boutique) => {
+    if (!auth) return
+    const base = import.meta.env.VITE_MEASUREMENT_APP_URL ?? 'https://stitchperfect.in'
+    const params = new URLSearchParams({
+      token: auth.token,
+      userUid: auth.userUid,
+      boutiqueUid: b.uid,
+      boutiqueName: b.name,
+    })
+    window.open(`${base}/impersonate#${params.toString()}`, '_blank', 'noopener')
+  }
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return
+    let values: { password: string }
+    try {
+      values = await deleteForm.validateFields()
+    } catch {
+      return
+    }
+    setDeleting(true)
+    try {
+      await deleteBoutique(deleteTarget.id, values.password)
+      message.success(`"${deleteTarget.name}" deleted`)
+      setDeleteTarget(null)
+      deleteForm.resetFields()
+      fetchData()
+    } catch (err: any) {
+      // 409 = boutique still has data; 403 = wrong password.
+      message.error(err.response?.data?.message ?? 'Failed to delete boutique')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   if (!auth?.isSuperAdmin) {
     return <Alert type="warning" showIcon message="Super admin access required" />
   }
@@ -235,10 +278,15 @@ export const BoutiquesPage: React.FC = () => {
           {b.uid === auth.boutiqueUid ? (
             <Tag color="purple">Current</Tag>
           ) : (
-            <Button size="small" disabled={b.status !== 'active'} onClick={() => switchBoutique(b)}>
+            <Button size="small" onClick={() => switchBoutique(b)}>
               Switch to this
             </Button>
           )}
+          <Tooltip title="Open this boutique's app signed in as you (super admin) to view and fix their data — opens in a new tab">
+            <Button size="small" icon={<LoginOutlined />} onClick={() => impersonate(b)}>
+              Impersonate
+            </Button>
+          </Tooltip>
           <Button size="small" icon={<DollarOutlined />} onClick={() => openSubscription(b)}>
             Subscription
           </Button>
@@ -271,6 +319,20 @@ export const BoutiquesPage: React.FC = () => {
               Enable
             </Button>
           )}
+          <Tooltip title={b.uid === auth.boutiqueUid ? 'Impersonate another boutique first' : 'Delete a duplicate/empty boutique'}>
+            <Button
+              size="small"
+              danger
+              icon={<DeleteOutlined />}
+              disabled={b.uid === auth.boutiqueUid}
+              onClick={() => {
+                setDeleteTarget(b)
+                deleteForm.resetFields()
+              }}
+            >
+              Delete
+            </Button>
+          </Tooltip>
         </Space>
       ),
     },
@@ -405,6 +467,35 @@ export const BoutiquesPage: React.FC = () => {
             rules={[{ required: true, message: 'Enter a boutique name' }, { min: 3, message: 'At least 3 characters' }]}
           >
             <Input autoFocus />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Delete boutique (super admin, password-confirmed) */}
+      <Modal
+        title={<Space><DeleteOutlined /><span>Delete Boutique</span></Space>}
+        open={!!deleteTarget}
+        onOk={handleDelete}
+        onCancel={() => { setDeleteTarget(null); deleteForm.resetFields() }}
+        confirmLoading={deleting}
+        okText="Delete boutique"
+        okButtonProps={{ danger: true }}
+        destroyOnClose
+      >
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={<>Permanently delete <b>{deleteTarget?.name}</b>?</>}
+          description="This is irreversible. Only empty boutiques can be deleted — if it has any orders, customers, work entries or payments, deletion is blocked to protect real data. Use this to clean up duplicate registrations."
+        />
+        <Form form={deleteForm} layout="vertical">
+          <Form.Item
+            name="password"
+            label="Confirm with your password"
+            rules={[{ required: true, message: 'Enter your password to confirm' }]}
+          >
+            <Input.Password autoFocus autoComplete="current-password" placeholder="Your super-admin password" />
           </Form.Item>
         </Form>
       </Modal>

@@ -66,6 +66,11 @@ export const removeBoutiqueLogo = () =>
 export const updateBoutique = (id: number, name: string, status: 'active' | 'inactive') =>
   apiClient.put<Boutique>(`/v2/boutiques/${id}`, { name, status }).then((r) => r.data)
 
+// Delete a redundant/empty boutique. Super admin only; requires the caller's own
+// password. Fails (409) if the boutique holds any real data beyond seeded defaults.
+export const deleteBoutique = (id: number, password: string) =>
+  apiClient.post<{ message: string }>(`/v2/boutiques/${id}/delete`, { password }).then((r) => r.data)
+
 // ── Subscription (super admin only) ──
 
 // Record an offline payment and extend the expiry. Returns the updated boutique.
