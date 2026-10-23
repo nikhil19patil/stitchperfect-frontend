@@ -11,7 +11,9 @@ import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import {
   getAllBoutiques, createBoutique, updateBoutique, recordPayment, setExpiry, getPayments, deleteBoutique,
+  getPendingSignups,
 } from '../api/boutiques'
+import type { PendingSignup } from '../api/boutiques'
 import { getAllStaff } from '../api/users'
 import { useAuth } from '../context/AuthContext'
 import type { Boutique, UserResponse, BoutiquePayment } from '../types'
@@ -45,16 +47,32 @@ export const BoutiquesPage: React.FC = () => {
   const [deleting, setDeleting] = useState(false)
   const [deleteForm] = Form.useForm()
 
+  const [pending, setPending] = useState<PendingSignup[]>([])
+
   const fetchData = async () => {
     setLoading(true)
     try {
-      const [list, users] = await Promise.all([getAllBoutiques(), getAllStaff()])
+      const [list, users, pend] = await Promise.all([
+        getAllBoutiques(), getAllStaff(), getPendingSignups().catch(() => [] as PendingSignup[]),
+      ])
       setBoutiques(list)
       setStaff(users.filter((u) => u.status === 'active'))
+      setPending(pend)
     } catch {
       message.error('Failed to load boutiques')
     } finally {
       setLoading(false)
+    }
+  }
+
+  // Activate a pending self-signup straight from the pending list.
+  const activatePending = async (p: PendingSignup) => {
+    try {
+      await updateBoutique(p.boutiqueId, p.boutiqueName, 'active')
+      message.success(`"${p.boutiqueName}" activated`)
+      fetchData()
+    } catch (err: any) {
+      message.error(err.response?.data?.message ?? 'Failed to activate boutique')
     }
   }
 
@@ -349,6 +367,57 @@ export const BoutiquesPage: React.FC = () => {
           Create Boutique
         </Button>
       </div>
+
+      {pending.length > 0 && (
+        <Card
+          style={{ marginBottom: 16, borderColor: '#faad14' }}
+          styles={{ header: { background: '#fffbe6' } }}
+          title={<span><CheckCircleOutlined style={{ color: '#faad14' }} /> Pending activations ({pending.length})</span>}
+        >
+          <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+            New self-signups awaiting your verification. Contact the owner, then activate.
+          </Text>
+          <Table
+            size="small"
+            rowKey="boutiqueUid"
+            pagination={false}
+            scroll={{ x: 640 }}
+            dataSource={pending}
+            columns={[
+              { title: 'Boutique', dataIndex: 'boutiqueName' },
+              { title: 'Owner', dataIndex: 'ownerName' },
+              {
+                title: 'Mobile',
+                dataIndex: 'ownerMobile',
+                render: (m: string) => <a href={`tel:${m}`}>{m}</a>,
+              },
+              {
+                title: 'Email',
+                dataIndex: 'ownerEmail',
+                render: (e?: string | null) => (e ? <a href={`mailto:${e}`}>{e}</a> : <Text type="secondary">—</Text>),
+              },
+              {
+                title: 'Registered',
+                dataIndex: 'createdAt',
+                render: (d: string) => (d ? dayjs(d).format('DD MMM YYYY') : '—'),
+              },
+              {
+                title: 'Action',
+                render: (_: unknown, p: PendingSignup) => (
+                  <Popconfirm
+                    title={`Activate "${p.boutiqueName}"?`}
+                    description="The owner will be able to log in and use the boutique immediately."
+                    okText="Activate"
+                    onConfirm={() => activatePending(p)}
+                  >
+                    <Button size="small" type="primary" ghost icon={<CheckCircleOutlined />}>Activate</Button>
+                  </Popconfirm>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      )}
 
       <Card>
         <Table

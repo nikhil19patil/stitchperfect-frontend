@@ -71,6 +71,20 @@ export const updateBoutique = (id: number, name: string, status: 'active' | 'ina
 export const deleteBoutique = (id: number, password: string) =>
   apiClient.post<{ message: string }>(`/v2/boutiques/${id}/delete`, { password }).then((r) => r.data)
 
+export interface PendingSignup {
+  boutiqueId: number
+  boutiqueUid: string
+  boutiqueName: string
+  createdAt: string
+  ownerName: string
+  ownerMobile: string
+  ownerEmail?: string | null
+}
+
+// Self-signups awaiting activation, with the owner's contact details. Super admin only.
+export const getPendingSignups = () =>
+  apiClient.get<PendingSignup[]>('/v2/boutiques/pending').then((r) => r.data)
+
 // ── Subscription (super admin only) ──
 
 // Record an offline payment and extend the expiry. Returns the updated boutique.
