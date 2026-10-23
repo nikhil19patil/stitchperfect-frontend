@@ -5,13 +5,13 @@ import {
 } from 'antd'
 import {
   ShopOutlined, PlusOutlined, EditOutlined, StopOutlined, CheckCircleOutlined, DollarOutlined,
-  DeleteOutlined, LoginOutlined,
+  DeleteOutlined, LoginOutlined, WhatsAppOutlined,
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import {
   getAllBoutiques, createBoutique, updateBoutique, recordPayment, setExpiry, getPayments, deleteBoutique,
-  getPendingSignups,
+  getPendingSignups, activateBoutique,
 } from '../api/boutiques'
 import type { PendingSignup } from '../api/boutiques'
 import { getAllStaff } from '../api/users'
@@ -65,15 +65,38 @@ export const BoutiquesPage: React.FC = () => {
     }
   }
 
-  // Activate a pending self-signup straight from the pending list.
+  // After activating, offer a pre-filled WhatsApp welcome to the owner.
+  const [welcomeTarget, setWelcomeTarget] = useState<
+    { name: string; mobile: string; boutique: string; expiry?: string | null } | null
+  >(null)
+
+  // Activate a pending self-signup and start its trial from today.
   const activatePending = async (p: PendingSignup) => {
     try {
-      await updateBoutique(p.boutiqueId, p.boutiqueName, 'active')
+      const b = await activateBoutique(p.boutiqueId)
       message.success(`"${p.boutiqueName}" activated`)
+      setWelcomeTarget({ name: p.ownerName, mobile: p.ownerMobile, boutique: p.boutiqueName, expiry: b.subscriptionExpiryDate })
       fetchData()
     } catch (err: any) {
       message.error(err.response?.data?.message ?? 'Failed to activate boutique')
     }
+  }
+
+  // Pre-filled welcome the super admin reviews and sends in WhatsApp.
+  const welcomeMessage = (name: string, boutique: string, expiry?: string | null) => {
+    const until = expiry ? ` and is valid until ${dayjs(expiry).format('DD MMM YYYY')}` : ''
+    return `Hello ${name}! 👋\n\n`
+      + `Welcome to Stitch Perfect — your boutique "${boutique}" is now active. 🎉\n\n`
+      + `Your free trial has started${until}.\n\n`
+      + `📲 To get started, download our Android app: https://stitchperfect.in/app\n\n`
+      + `Prefer your browser? You can also use the web version at https://stitchperfect.in\n\n`
+      + `Log in with your mobile number and the password you set during signup.\n\n`
+      + `Need any help getting started? Just reply here. 🙂`
+  }
+  const whatsappLink = (mobile: string, text: string) => {
+    const digits = mobile.replace(/\D/g, '')
+    const intl = digits.length === 10 ? `91${digits}` : digits
+    return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`
   }
 
   useEffect(() => { fetchData() }, [])
@@ -663,6 +686,42 @@ export const BoutiquesPage: React.FC = () => {
             </List.Item>
           )}
         />
+      </Modal>
+
+      {/* After activation: review + send a WhatsApp welcome to the owner */}
+      <Modal
+        title={<Space><WhatsAppOutlined style={{ color: '#25D366' }} /><span>Send welcome message</span></Space>}
+        open={!!welcomeTarget}
+        onCancel={() => setWelcomeTarget(null)}
+        footer={[
+          <Button key="skip" onClick={() => setWelcomeTarget(null)}>Skip</Button>,
+          <Button
+            key="wa"
+            type="primary"
+            icon={<WhatsAppOutlined />}
+            style={{ background: '#25D366', borderColor: '#25D366' }}
+            onClick={() => {
+              if (!welcomeTarget) return
+              const text = welcomeMessage(welcomeTarget.name, welcomeTarget.boutique, welcomeTarget.expiry)
+              window.open(whatsappLink(welcomeTarget.mobile, text), '_blank', 'noopener')
+              setWelcomeTarget(null)
+            }}
+          >
+            Open WhatsApp
+          </Button>,
+        ]}
+      >
+        {welcomeTarget && (
+          <>
+            <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+              Activated. Message <Text strong>{welcomeTarget.name}</Text> ({welcomeTarget.mobile}) to welcome them —
+              WhatsApp opens with this draft so you can review and send it:
+            </Text>
+            <div style={{ background: '#f6ffed', border: '1px solid #b7eb8f', borderRadius: 8, padding: 12, whiteSpace: 'pre-wrap', fontSize: 13 }}>
+              {welcomeMessage(welcomeTarget.name, welcomeTarget.boutique, welcomeTarget.expiry)}
+            </div>
+          </>
+        )}
       </Modal>
     </>
   )

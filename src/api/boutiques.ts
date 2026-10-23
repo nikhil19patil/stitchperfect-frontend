@@ -85,6 +85,11 @@ export interface PendingSignup {
 export const getPendingSignups = () =>
   apiClient.get<PendingSignup[]>('/v2/boutiques/pending').then((r) => r.data)
 
+// Activate a pending signup and start its trial from today. Returns the boutique
+// (with the new subscriptionExpiryDate). Super admin only.
+export const activateBoutique = (id: number) =>
+  apiClient.post<Boutique>(`/v2/boutiques/${id}/activate`, {}).then((r) => r.data)
+
 // ── Subscription (super admin only) ──
 
 // Record an offline payment and extend the expiry. Returns the updated boutique.
