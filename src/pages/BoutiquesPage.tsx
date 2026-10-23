@@ -88,7 +88,7 @@ export const BoutiquesPage: React.FC = () => {
     return `Hello ${name}! 👋\n\n`
       + `Welcome to Stitch Perfect — your boutique "${boutique}" is now active. 🎉\n\n`
       + `Your free trial has started${until}.\n\n`
-      + `📲 To get started, download our Android app: https://stitchperfect.in/app\n\n`
+      + `📲 To get started, download our Android app: https://stitchperfect.in/android-app\n\n`
       + `Prefer your browser? You can also use the web version at https://stitchperfect.in\n\n`
       + `Log in with your mobile number and the password you set during signup.\n\n`
       + `Need any help getting started? Just reply here. 🙂`
