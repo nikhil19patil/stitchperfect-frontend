@@ -91,10 +91,38 @@ function StaffOnly({ children }: { children: ReactElement }) {
 // stitchperfect.in gets the public marketing page; a logged-in staff member (the same
 // build is served at app.stitchperfect.in) gets their dashboard, exactly as before —
 // so every existing navigate('/') keeps landing on the app.
-// Redirects the short branded link stitchperfect.in/app to the Play Store listing.
+// Redirects the short branded link stitchperfect.in/android-app to the app.
+// On Android we use an intent:// URL so the Play Store APP opens directly (a plain https
+// redirect from JS stays in the browser). Everywhere else we open the web listing.
 function AppStoreRedirect() {
   useEffect(() => {
-    window.location.replace('https://play.google.com/store/apps/details?id=com.nupurdesignerboutique');
+    const PACKAGE = 'com.nupurdesignerboutique';
+    const webUrl = `https://play.google.com/store/apps/details?id=${PACKAGE}`;
+    const isAndroid = /android/i.test(navigator.userAgent);
+
+    if (!isAndroid) {
+      window.location.replace(webUrl);
+      return;
+    }
+
+    // intent:// opens the Play Store app (com.android.vending); if it can't be resolved,
+    // Android itself falls back to browser_fallback_url (the web listing).
+    const intentUrl =
+      `intent://details?id=${PACKAGE}#Intent;scheme=market;package=com.android.vending;` +
+      `S.browser_fallback_url=${encodeURIComponent(webUrl)};end`;
+
+    // Belt-and-suspenders: some in-app browsers silently ignore intent://. If we're still
+    // here after a moment (and the Play Store app didn't take over), open the web listing.
+    const timer = setTimeout(() => window.location.replace(webUrl), 1500);
+    const onHidden = () => { if (document.hidden) clearTimeout(timer); };
+    document.addEventListener('visibilitychange', onHidden);
+
+    window.location.href = intentUrl;
+
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onHidden);
+    };
   }, []);
   return <div style={{ padding: 40, textAlign: 'center' }}>Opening Google Play…</div>;
 }
@@ -135,7 +163,7 @@ export default function App() {
               <Route path="/signup" element={<SignupPage />} />
               <Route path="/impersonate" element={<ImpersonatePage />} />
               {/* Short, shareable link to the Android app (used in welcome messages) */}
-              <Route path="/app" element={<AppStoreRedirect />} />
+              <Route path="/android-app" element={<AppStoreRedirect />} />
               {/* Public, unauthenticated pages served at the apex domain. */}
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/terms" element={<TermsPage />} />
