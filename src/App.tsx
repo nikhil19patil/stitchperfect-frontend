@@ -91,6 +91,14 @@ function StaffOnly({ children }: { children: ReactElement }) {
 // stitchperfect.in gets the public marketing page; a logged-in staff member (the same
 // build is served at app.stitchperfect.in) gets their dashboard, exactly as before —
 // so every existing navigate('/') keeps landing on the app.
+// Redirects the short branded link stitchperfect.in/app to the Play Store listing.
+function AppStoreRedirect() {
+  useEffect(() => {
+    window.location.replace('https://play.google.com/store/apps/details?id=com.nupurdesignerboutique');
+  }, []);
+  return <div style={{ padding: 40, textAlign: 'center' }}>Opening Google Play…</div>;
+}
+
 function RootRoute() {
   return localStorage.getItem('token') ? <Landing /> : <LandingPage />;
 }
@@ -126,6 +134,8 @@ export default function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignupPage />} />
               <Route path="/impersonate" element={<ImpersonatePage />} />
+              {/* Short, shareable link to the Android app (used in welcome messages) */}
+              <Route path="/app" element={<AppStoreRedirect />} />
               {/* Public, unauthenticated pages served at the apex domain. */}
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/terms" element={<TermsPage />} />
