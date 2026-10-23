@@ -82,7 +82,7 @@ export default function LandingPage() {
       <section style={{ background: '#fff', padding: '48px 20px', textAlign: 'center' }}>
         <Title level={4} style={{ color: colors.textPrimary, marginBottom: 8 }}>Ready to get started?</Title>
         <Paragraph style={{ color: colors.textSecondary, marginBottom: 20 }}>
-          Create your own boutique with a free 3-day trial, or log in to your existing account.
+          Create your own boutique with a free 14-day trial, or log in to your existing account.
         </Paragraph>
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
           <Button type="primary" size="large" onClick={() => navigate('/signup')}>Create your own boutique</Button>

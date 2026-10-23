@@ -34,9 +34,9 @@ const STEPS = [
 ];
 
 const PLANS = [
-  { name: 'Monthly', price: '₹149', per: 'per month', highlight: false },
-  { name: 'Quarterly', price: '₹349', per: 'per 3 months', highlight: true, note: 'Most popular' },
-  { name: 'Annual', price: '₹1249', per: 'per year', highlight: false, note: 'Best value' },
+  { name: 'Monthly', price: '₹549', per: 'per month', highlight: false },
+  { name: 'Quarterly', price: '₹1549', per: 'per 3 months', highlight: true, note: 'Most popular' },
+  { name: 'Annual', price: '₹5999', per: 'per year', highlight: false, note: 'Best value' },
 ];
 
 export default function SignupPage() {
@@ -79,7 +79,7 @@ export default function SignupPage() {
               <Paragraph style={{ color: colors.textSecondary, marginBottom: 24 }}>
                 <Text strong>{registered.boutiqueName}</Text> has been registered. To keep everyone
                 secure, we activate accounts manually. Please contact us and we'll switch on your
-                boutique and start your <Text strong>3-day free trial</Text>.
+                boutique and start your <Text strong>14-day free trial</Text>.
               </Paragraph>
 
               <div
@@ -132,7 +132,7 @@ export default function SignupPage() {
         }}
       >
         <Tag icon={<GiftOutlined />} color="gold" style={{ fontSize: 14, padding: '4px 12px', marginBottom: 16, borderRadius: 20 }}>
-          3-day free trial on activation
+          14-day free trial on activation
         </Tag>
         <Title style={{ color: '#fff', marginBottom: 8, fontSize: 38 }}>Create your own boutique</Title>
         <Paragraph style={{ color: '#ffffffcc', fontSize: 18, maxWidth: 640, margin: '0 auto 28px' }}>
@@ -205,7 +205,7 @@ export default function SignupPage() {
             Simple pricing
           </Title>
           <Paragraph style={{ textAlign: 'center', color: colors.textSecondary, marginBottom: 8 }}>
-            Start with a <Text strong>3-day free trial</Text>. After the trial, a subscription is
+            Start with a <Text strong>14-day free trial</Text>. After the trial, a subscription is
             required to keep adding and editing — your data stays viewable either way.
           </Paragraph>
           <Row gutter={[20, 20]} justify="center" style={{ marginTop: 28 }}>
@@ -245,7 +245,7 @@ export default function SignupPage() {
           <Card style={{ borderRadius: 14 }} styles={{ body: { padding: 28 } }}>
             <Title level={3} style={{ textAlign: 'center', marginBottom: 4 }}>Register your boutique</Title>
             <Paragraph style={{ textAlign: 'center', color: colors.textSecondary, marginBottom: 8 }}>
-              <CheckCircleFilled style={{ color: colors.primary }} /> We'll activate your account and start your 3-day free trial
+              <CheckCircleFilled style={{ color: colors.primary }} /> We'll activate your account and start your 14-day free trial
             </Paragraph>
             <Form layout="vertical" onFinish={onFinish} requiredMark={false} disabled={submitting}>
               <Form.Item
