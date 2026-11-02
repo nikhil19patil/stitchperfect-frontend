@@ -10,6 +10,7 @@ import {
   AppstoreAddOutlined,
   CrownOutlined,
   SettingOutlined,
+  MobileOutlined,
 } from '@ant-design/icons'
 import { useNavigate, useLocation, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -79,6 +80,11 @@ export const AppLayout: React.FC = () => {
             key: '/super-admins',
             icon: <CrownOutlined />,
             label: 'Super Admins',
+          },
+          {
+            key: '/app-version',
+            icon: <MobileOutlined />,
+            label: 'App Update',
           },
         ]
       : []),

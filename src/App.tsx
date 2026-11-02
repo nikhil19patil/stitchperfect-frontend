@@ -16,6 +16,7 @@ const WorkTypesPage = lazy(() => import('./pages/WorkTypesPage').then((m) => ({ 
 const BoutiquesPage = lazy(() => import('./pages/BoutiquesPage').then((m) => ({ default: m.BoutiquesPage })))
 const SuperAdminsPage = lazy(() => import('./pages/SuperAdminsPage').then((m) => ({ default: m.SuperAdminsPage })))
 const BoutiqueSettingsPage = lazy(() => import('./pages/BoutiqueSettingsPage').then((m) => ({ default: m.BoutiqueSettingsPage })))
+const AppVersionPage = lazy(() => import('./pages/AppVersionPage').then((m) => ({ default: m.AppVersionPage })))
 
 export default function App() {
   return (
@@ -47,6 +48,7 @@ export default function App() {
                   <Route path="/work-types" element={<WorkTypesPage />} />
                   <Route path="/boutiques" element={<BoutiquesPage />} />
                   <Route path="/super-admins" element={<SuperAdminsPage />} />
+                  <Route path="/app-version" element={<AppVersionPage />} />
                   <Route path="/settings" element={<BoutiqueSettingsPage />} />
                 </Route>
               </Routes>
