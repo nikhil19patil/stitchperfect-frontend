@@ -94,8 +94,9 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(true);
   const [listLoading, setListLoading] = useState(false);
 
-  const [year, setYear] = useState<number | undefined>(undefined);
-  const [month, setMonth] = useState<number | null>(null);
+  // Default the filter to the current month; the user can widen it to the whole year / other months.
+  const [year, setYear] = useState<number | undefined>(dayjs().year());
+  const [month, setMonth] = useState<number | null>(dayjs().month() + 1);
   // Rupees billed and number of orders are different units, so they are switched rather
   // than drawn on one plot — two y-scales on one chart would mislead.
   const [measure, setMeasure] = useState<'billed' | 'orders'>('billed');

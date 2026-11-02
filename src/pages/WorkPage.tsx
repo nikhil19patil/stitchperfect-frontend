@@ -33,8 +33,9 @@ export default function WorkPage() {
   const [orders, setOrders] = useState<WorkOrderSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [year, setYear] = useState<number | null>(null);
-  const [month, setMonth] = useState<number | null>(null);
+  // Default the filter to the current month; the user can widen it to other months/all.
+  const [year, setYear] = useState<number | null>(dayjs().year());
+  const [month, setMonth] = useState<number | null>(dayjs().month() + 1);
   const [employeeUid, setEmployeeUid] = useState<string | null>(null);
 
   const [modal, setModal] = useState<{ mode: 'add' | 'edit'; entry?: WorkEntry } | null>(null);

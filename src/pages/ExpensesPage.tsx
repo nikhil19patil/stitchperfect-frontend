@@ -1,21 +1,24 @@
 import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import {
   Card, Table, Button, Modal, Form, Input, InputNumber, DatePicker, Typography, Popconfirm,
-  Row, Col, Statistic, App as AntApp,
+  Row, Col, Statistic, App as AntApp, Upload, Image, Space, Segmented,
 } from 'antd';
-import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, PaperClipOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { can } from '../permissions';
 import {
-  getExpenses, createExpense, updateExpense, deleteExpense, type Expense,
+  getExpenses, createExpense, updateExpense, deleteExpense, uploadBillImage, removeBillImage,
+  type Expense,
 } from '../api/expenses';
 
 const { Title, Text } = Typography;
 
 export default function ExpensesPage() {
   const { message } = AntApp.useApp();
-  const [month, setMonth] = useState<Dayjs>(dayjs());
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<'month' | 'year'>('month');
+  const [anchor, setAnchor] = useState<Dayjs>(dayjs());
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Expense[]>([]);
   const [total, setTotal] = useState(0);
@@ -25,15 +28,20 @@ export default function ExpensesPage() {
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
 
+  // Bill photo state for the add/edit modal.
+  const [billFile, setBillFile] = useState<File | null>(null);   // newly picked file to upload
+  const [billPreview, setBillPreview] = useState<string | null>(null); // existing or picked image URL
+  const [billCleared, setBillCleared] = useState(false);         // existing image removed while editing
+
   const canAdd = can('expenses', 'add');
   const canEdit = can('expenses', 'edit');
   const canDelete = can('expenses', 'delete');
 
-  const load = async (m: Dayjs) => {
+  const load = async (a: Dayjs, m: 'month' | 'year') => {
     setLoading(true);
     try {
-      const from = m.startOf('month').format('YYYY-MM-DD');
-      const to = m.endOf('month').format('YYYY-MM-DD');
+      const from = a.startOf(m).format('YYYY-MM-DD');
+      const to = a.endOf(m).format('YYYY-MM-DD');
       const data = await getExpenses(from, to);
       setRows(data.expenses);
       setTotal(data.total);
@@ -44,14 +52,21 @@ export default function ExpensesPage() {
     }
   };
 
-  useEffect(() => { load(month); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [month]);
+  const reload = () => load(anchor, mode);
+
+  useEffect(() => { load(anchor, mode); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [anchor, mode]);
+
+  const periodLabel = mode === 'year' ? anchor.format('YYYY') : anchor.format('MMMM YYYY');
 
   if (!can('expenses', 'view')) return <Navigate to="/" replace />;
+
+  const resetBill = () => { setBillFile(null); setBillPreview(null); setBillCleared(false); };
 
   const openAdd = () => {
     setEditing(null);
     form.resetFields();
     form.setFieldsValue({ expenseDate: dayjs() });
+    resetBill();
     setModalOpen(true);
   };
 
@@ -60,8 +75,19 @@ export default function ExpensesPage() {
     form.setFieldsValue({
       title: e.title, amount: e.amount, expenseDate: dayjs(e.expenseDate), note: e.note ?? '',
     });
+    resetBill();
+    setBillPreview(e.billImageUrl ?? null);
     setModalOpen(true);
   };
+
+  const pickBill = (file: File) => {
+    setBillFile(file);
+    setBillPreview(URL.createObjectURL(file));
+    setBillCleared(false);
+    return false; // prevent antd auto-upload
+  };
+
+  const clearBill = () => { setBillFile(null); setBillPreview(null); setBillCleared(true); };
 
   const submit = async () => {
     let values: { title: string; amount: number; expenseDate: Dayjs; note?: string };
@@ -74,15 +100,16 @@ export default function ExpensesPage() {
         expenseDate: values.expenseDate.format('YYYY-MM-DD'),
         note: values.note?.trim() || undefined,
       };
-      if (editing) {
-        await updateExpense(editing.uid, input);
-        message.success('Expense updated');
-      } else {
-        await createExpense(input);
-        message.success('Expense added');
+      const saved = editing ? await updateExpense(editing.uid, input) : await createExpense(input);
+      // Bill photo: upload a newly picked file, or remove an existing one that was cleared.
+      if (billFile) {
+        await uploadBillImage(saved.uid, billFile);
+      } else if (editing && billCleared && editing.billImageUrl) {
+        await removeBillImage(saved.uid);
       }
+      message.success(editing ? 'Expense updated' : 'Expense added');
       setModalOpen(false);
-      load(month);
+      reload();
     } catch (err: any) {
       message.error(err.response?.data?.message ?? 'Failed to save expense');
     } finally {
@@ -94,7 +121,7 @@ export default function ExpensesPage() {
     try {
       await deleteExpense(e.uid);
       message.success('Expense deleted');
-      load(month);
+      reload();
     } catch (err: any) {
       message.error(err.response?.data?.message ?? 'Failed to delete expense');
     }
@@ -103,14 +130,22 @@ export default function ExpensesPage() {
   const inr = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   return (
-    <div style={{ padding: '0 16px' }}>
+    <div style={{ padding: '0 16px', maxWidth: 960, margin: '0 auto' }}>
+      <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/')} style={{ marginBottom: 8, paddingLeft: 0 }}>
+        Dashboard
+      </Button>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
         <div>
           <Title level={4} style={{ margin: 0 }}>Expenses</Title>
-          <Text type="secondary">Track raw-material and other spending per month</Text>
+          <Text type="secondary">Track raw-material and other spending</Text>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <DatePicker picker="month" value={month} onChange={(m) => m && setMonth(m)} allowClear={false} />
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Segmented
+            value={mode}
+            onChange={(v) => setMode(v as 'month' | 'year')}
+            options={[{ label: 'Monthly', value: 'month' }, { label: 'Yearly', value: 'year' }]}
+          />
+          <DatePicker picker={mode} value={anchor} onChange={(a) => a && setAnchor(a)} allowClear={false} />
           {canAdd && <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>Add Expense</Button>}
         </div>
       </div>
@@ -118,11 +153,11 @@ export default function ExpensesPage() {
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={12} md={8}>
           <Card>
-            <Statistic title={`Total spent — ${month.format('MMMM YYYY')}`} value={total} precision={2} prefix="₹" />
+            <Statistic title={`Total spent — ${periodLabel}`} value={total} precision={2} prefix="₹" />
           </Card>
         </Col>
         <Col xs={24} sm={12} md={8}>
-          <Card><Statistic title="Entries this month" value={rows.length} /></Card>
+          <Card><Statistic title={mode === 'year' ? 'Entries this year' : 'Entries this month'} value={rows.length} /></Card>
         </Col>
       </Row>
 
@@ -137,6 +172,12 @@ export default function ExpensesPage() {
             { title: 'Date', dataIndex: 'expenseDate', width: 120, render: (d: string) => dayjs(d).format('DD MMM YYYY') },
             { title: 'Item', dataIndex: 'title' },
             { title: 'Note', dataIndex: 'note', render: (n?: string | null) => n || <Text type="secondary">—</Text> },
+            {
+              title: 'Bill', dataIndex: 'billImageUrl', width: 72, align: 'center' as const,
+              render: (url?: string | null) => url
+                ? <Image src={url} width={40} height={40} style={{ objectFit: 'cover', borderRadius: 6 }} />
+                : <Text type="secondary">—</Text>,
+            },
             { title: 'Amount', dataIndex: 'amount', align: 'right' as const, width: 130, render: (a: number) => <Text strong>{inr(a)}</Text> },
             ...(canEdit || canDelete ? [{
               title: 'Actions', width: 120, align: 'right' as const,
@@ -155,7 +196,7 @@ export default function ExpensesPage() {
           summary={() => (
             <Table.Summary fixed>
               <Table.Summary.Row>
-                <Table.Summary.Cell index={0} colSpan={3}><Text strong>Total</Text></Table.Summary.Cell>
+                <Table.Summary.Cell index={0} colSpan={4}><Text strong>Total</Text></Table.Summary.Cell>
                 <Table.Summary.Cell index={1} align="right"><Text strong>{inr(total)}</Text></Table.Summary.Cell>
                 {(canEdit || canDelete) && <Table.Summary.Cell index={2}> </Table.Summary.Cell>}
               </Table.Summary.Row>
@@ -185,6 +226,18 @@ export default function ExpensesPage() {
           </Form.Item>
           <Form.Item name="note" label="Note (optional)">
             <Input.TextArea rows={2} placeholder="Any details — vendor, quantity, etc." maxLength={1000} />
+          </Form.Item>
+          <Form.Item label="Bill photo (optional)">
+            {billPreview ? (
+              <Space direction="vertical">
+                <Image src={billPreview} width={120} style={{ borderRadius: 8 }} />
+                <Button size="small" danger icon={<DeleteOutlined />} onClick={clearBill}>Remove photo</Button>
+              </Space>
+            ) : (
+              <Upload accept="image/*" maxCount={1} showUploadList={false} beforeUpload={pickBill}>
+                <Button icon={<PaperClipOutlined />}>Select / upload photo</Button>
+              </Upload>
+            )}
           </Form.Item>
         </Form>
       </Modal>
