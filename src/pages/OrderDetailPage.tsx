@@ -194,15 +194,25 @@ export default function OrderDetailPage() {
     logoUrl: string | null;
     boutiqueName: string | null;
     instagramHandle: string | null;
+    address: string | null;
+    contactNumber: string | null;
   }> => {
     try {
       const b = await getCurrentBoutique();
-      return { logoUrl: b.logoUrl ?? null, boutiqueName: b.name, instagramHandle: b.instagramHandle ?? null };
+      return {
+        logoUrl: b.logoUrl ?? null,
+        boutiqueName: b.name,
+        instagramHandle: b.instagramHandle ?? null,
+        address: b.address ?? null,
+        contactNumber: b.contactNumber ?? null,
+      };
     } catch {
       return {
         logoUrl: localStorage.getItem('boutiqueLogoUrl') || null,
         boutiqueName: localStorage.getItem('boutiqueName'),
         instagramHandle: null,
+        address: null,
+        contactNumber: null,
       };
     }
   };

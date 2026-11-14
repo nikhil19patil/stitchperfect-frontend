@@ -1,13 +1,8 @@
-// Studio branding shown on the bill PDF header.
-// TODO: replace the contact/address with the real values.
+// Default branding shown on a PDF when the boutique hasn't set its own.
+// Address/phone are NOT here any more — they come per-boutique from its settings
+// (see boutiqueContactLines in billPdf.ts); an unset boutique simply prints a blank
+// header block rather than some other boutique's address.
 export const STUDIO = {
   name: 'Stitch Perfect',
   logo: '/app_logo.png',
-  // Right-aligned header block (address first, then phone), printed in order.
-  contactLines: [
-    'Shop no 7, Bhondwe market,',
-    'opposite City Pride School, Ravet,',
-    'Pimpri-Chinchwad, Maharashtra 412101',
-    'Phone: +91 73877 02048',
-  ],
 };

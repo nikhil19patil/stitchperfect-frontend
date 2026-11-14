@@ -5,7 +5,7 @@ import { STUDIO } from '../billConfig';
 import type { OrderDetails } from '../api/orders';
 import { maskMobile } from './phone';
 import {
-  FONT, PRIMARY, drawInstagramFollow, imageFormat, loadImageDataUrl, registerFont, rupee,
+  FONT, PRIMARY, boutiqueContactLines, drawInstagramFollow, imageFormat, loadImageDataUrl, registerFont, rupee,
 } from './billPdf';
 
 /**
@@ -23,6 +23,10 @@ interface ReceiptMeta {
   boutiqueName?: string | null;
   /** Instagram handle (without @); the footer is omitted when absent. */
   instagramHandle?: string | null;
+  /** This boutique's address (may be multi-line); header line omitted when absent. */
+  address?: string | null;
+  /** This boutique's contact number; header line omitted when absent. */
+  contactNumber?: string | null;
   /** Reference photos are only included when the caller passes them. */
   includeImages?: boolean;
 }
@@ -109,8 +113,9 @@ export async function generateReceiptPdf(order: OrderDetails, meta: ReceiptMeta)
   doc.setFontSize(9);
   const lineGap = 12;
   const lastBaseline = y + logoH + 16;
-  const n = STUDIO.contactLines.length;
-  STUDIO.contactLines.forEach((line, i) => {
+  const contactLines = boutiqueContactLines(meta);
+  const n = contactLines.length;
+  contactLines.forEach((line, i) => {
     doc.text(line, pageW - margin, lastBaseline - (n - 1 - i) * lineGap, { align: 'right' });
   });
 

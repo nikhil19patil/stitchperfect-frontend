@@ -79,6 +79,26 @@ interface BillPdfMeta {
   boutiqueName?: string | null;
   /** Instagram handle (without @); the footer is omitted when absent. */
   instagramHandle?: string | null;
+  /** This boutique's address (may be multi-line); header line omitted when absent. */
+  address?: string | null;
+  /** This boutique's contact number; header line omitted when absent. */
+  contactNumber?: string | null;
+}
+
+/**
+ * The right-aligned header lines for a boutique: its address (split into lines) followed by
+ * its phone. Each boutique sets its own in admin; when neither is set the block is blank
+ * (no hard-coded fallback — a bill must never show another boutique's address).
+ */
+export function boutiqueContactLines(meta: { address?: string | null; contactNumber?: string | null }): string[] {
+  const lines: string[] = [];
+  if (meta.address?.trim()) {
+    lines.push(...meta.address.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
+  }
+  if (meta.contactNumber?.trim()) {
+    lines.push(`Phone: ${meta.contactNumber.trim()}`);
+  }
+  return lines;
 }
 
 export async function generateBillPdf(bill: Bill, meta: BillPdfMeta): Promise<Blob> {
@@ -121,8 +141,9 @@ export async function generateBillPdf(bill: Bill, meta: BillPdfMeta): Promise<Bl
   // Bottom-align the contact block with the studio name baseline on the left.
   const lineGap = 12;
   const lastBaseline = y + logoH + 16;
-  const n = STUDIO.contactLines.length;
-  STUDIO.contactLines.forEach((line, i) => {
+  const contactLines = boutiqueContactLines(meta);
+  const n = contactLines.length;
+  contactLines.forEach((line, i) => {
     doc.text(line, pageW - margin, lastBaseline - (n - 1 - i) * lineGap, { align: 'right' });
   });
 
