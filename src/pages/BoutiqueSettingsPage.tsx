@@ -9,6 +9,7 @@ import {
 import type { UploadProps } from 'antd'
 import {
   getCurrentBoutique, uploadBoutiqueLogo, removeBoutiqueLogo, updateInstagramHandle,
+  updateContactDetails,
   getWhatsappTemplates, createWhatsappTemplate, updateWhatsappTemplate, deleteWhatsappTemplate,
 } from '../api/boutiques'
 import { useAuth } from '../context/AuthContext'
@@ -33,6 +34,11 @@ export const BoutiqueSettingsPage: React.FC = () => {
   const [handle, setHandle] = useState('')
   const [savingHandle, setSavingHandle] = useState(false)
 
+  // Contact details (shown on bill/receipt PDFs)
+  const [address, setAddress] = useState('')
+  const [contactNumber, setContactNumber] = useState('')
+  const [savingContact, setSavingContact] = useState(false)
+
   // WhatsApp templates
   const [templates, setTemplates] = useState<WhatsappTemplate[]>([])
   const [editing, setEditing] = useState<WhatsappTemplate | null>(null)
@@ -46,6 +52,8 @@ export const BoutiqueSettingsPage: React.FC = () => {
       const [b, t] = await Promise.all([getCurrentBoutique(), getWhatsappTemplates()])
       setBoutique(b)
       setHandle(b.instagramHandle ?? '')
+      setAddress(b.address ?? '')
+      setContactNumber(b.contactNumber ?? '')
       setTemplates(t)
     } catch {
       message.error('Failed to load boutique settings')
@@ -106,6 +114,22 @@ export const BoutiqueSettingsPage: React.FC = () => {
     }
   }
 
+  // ── Contact details (PDF header) ──
+  const saveContact = async () => {
+    setSavingContact(true)
+    try {
+      const updated = await updateContactDetails(address.trim(), contactNumber.trim())
+      setBoutique(updated)
+      setAddress(updated.address ?? '')
+      setContactNumber(updated.contactNumber ?? '')
+      message.success('Contact details saved')
+    } catch (err: any) {
+      message.error(err.response?.data?.message ?? 'Failed to save contact details')
+    } finally {
+      setSavingContact(false)
+    }
+  }
+
   // ── WhatsApp templates ──
   // The form is fed via the Modal's initialValues (below), not setFieldsValue here: with
   // destroyOnClose the form is unmounted while the modal is closed, so setting fields in
@@ -157,6 +181,9 @@ export const BoutiqueSettingsPage: React.FC = () => {
   if (loading) return <div style={{ textAlign: 'center', padding: 60 }}><Spin size="large" /></div>
 
   const handleChanged = handle.trim() !== (boutique?.instagramHandle ?? '')
+  const contactChanged =
+    address.trim() !== (boutique?.address ?? '') ||
+    contactNumber.trim() !== (boutique?.contactNumber ?? '')
 
   return (
     <>
@@ -244,6 +271,42 @@ export const BoutiqueSettingsPage: React.FC = () => {
               Save
             </Button>
           </Space.Compact>
+        </Card>
+
+        <Card title="Contact Details">
+          <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+            Printed in the header of every bill and receipt PDF for this boutique. Leave a
+            field empty to omit that line.
+          </Text>
+          <Space direction="vertical" size={12} style={{ width: '100%' }}>
+            <div>
+              <Text style={{ display: 'block', marginBottom: 4 }}>Address</Text>
+              <Input.TextArea
+                placeholder={'Shop no 7, Market road,\nArea, City, State 000000'}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                autoSize={{ minRows: 2, maxRows: 4 }}
+                maxLength={500}
+              />
+            </div>
+            <div>
+              <Text style={{ display: 'block', marginBottom: 4 }}>Contact number</Text>
+              <Input
+                placeholder="+91 98765 43210"
+                value={contactNumber}
+                onChange={(e) => setContactNumber(e.target.value)}
+                maxLength={50}
+              />
+            </div>
+            <Button
+              type="primary"
+              loading={savingContact}
+              disabled={!contactChanged}
+              onClick={saveContact}
+            >
+              Save
+            </Button>
+          </Space>
         </Card>
 
         <Card

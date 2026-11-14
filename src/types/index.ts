@@ -36,6 +36,8 @@ export interface Boutique {
   status: string
   logoUrl?: string | null
   instagramHandle?: string | null
+  address?: string | null
+  contactNumber?: string | null
   subscriptionExpiryDate?: string | null
   subscriptionActive?: boolean
 }

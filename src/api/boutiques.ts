@@ -112,6 +112,12 @@ export const updateInstagramHandle = (instagramHandle: string) =>
     .put<Boutique>('/v2/boutiques/instagram-handle', { instagramHandle })
     .then((r) => r.data)
 
+// Set (or clear, with '') this boutique's address + contact number (shown on PDFs).
+export const updateContactDetails = (address: string, contactNumber: string) =>
+  apiClient
+    .put<Boutique>('/v2/boutiques/contact-details', { address, contactNumber })
+    .then((r) => r.data)
+
 // WhatsApp message templates for the current boutique.
 export const getWhatsappTemplates = () =>
   apiClient.get<WhatsappTemplate[]>('/v2/boutiques/whatsapp-templates').then((r) => r.data)
