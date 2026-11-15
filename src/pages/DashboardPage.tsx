@@ -216,7 +216,43 @@ export default function DashboardPage() {
             <NavCard emoji="🧾" title="Expenses" onClick={() => navigate('/expenses')} />
           </Col>
         )}
+        {can('orders', 'view') && (
+          <Col xs={24} sm={12} md={6} lg={5}>
+            <NavCard emoji="📅" title="Schedule" onClick={() => navigate('/schedule')} />
+          </Col>
+        )}
       </Row>
+
+      {/* Upcoming Deliveries: at-a-glance workload, links to the full schedule. */}
+      {can('orders', 'view') && (() => {
+        const ds = data.deliverySummary ?? { overdue: 0, dueThisWeek: 0, noDueDate: 0 };
+        const tiles = [
+          { label: 'Overdue', value: ds.overdue, color: '#ef4444' },
+          { label: 'Due this week', value: ds.dueThisWeek, color: '#f59e0b' },
+          { label: 'No due date', value: ds.noDueDate, color: '#6b7280' },
+        ];
+        return (
+          <Card
+            hoverable
+            onClick={() => navigate('/schedule')}
+            style={{ borderRadius: 16, marginBottom: 16 }}
+            styles={{ body: { padding: 20 } }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <Title level={5} style={{ margin: 0, color: '#1A1A1A' }}>📦 Upcoming Deliveries</Title>
+              <Text type="secondary" style={{ fontSize: 12 }}>View schedule →</Text>
+            </div>
+            <Row gutter={16}>
+              {tiles.map((t) => (
+                <Col xs={8} key={t.label} style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: 28, fontWeight: 700, color: t.value > 0 ? t.color : '#bbb' }}>{t.value}</div>
+                  <Text type="secondary" style={{ fontSize: 12 }}>{t.label}</Text>
+                </Col>
+              ))}
+            </Row>
+          </Card>
+        );
+      })()}
 
       {/* Order status breakdown */}
       <div style={{ marginBottom: 16 }}>

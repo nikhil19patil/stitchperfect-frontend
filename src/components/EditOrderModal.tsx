@@ -52,16 +52,13 @@ export default function EditOrderModal({ open, order, statuses, onClose, onSaved
       message.error('Select a status');
       return;
     }
-    if (!dueDate) {
-      message.error('Select a due date');
-      return;
-    }
     setSaving(true);
     try {
       await updateOrder(order.uid, {
         userUid: order.userUid,
-        // The API takes a timestamp; the picker is date-only, so anchor to start of day.
-        dueDate: dueDate.startOf('day').format('YYYY-MM-DDTHH:mm:ss'),
+        // Due date is optional; null clears it. The API takes a timestamp, so anchor
+        // the date-only picker to start of day when one is set.
+        dueDate: dueDate ? dueDate.startOf('day').format('YYYY-MM-DDTHH:mm:ss') : null,
         estimatedCost: estimatedCost ?? 0,
         statusUid,
       });
@@ -116,7 +113,8 @@ export default function EditOrderModal({ open, order, statuses, onClose, onSaved
             value={dueDate}
             onChange={setDueDate}
             format="DD MMM YYYY"
-            allowClear={false}
+            placeholder="No due date"
+            allowClear
           />
         </div>
 

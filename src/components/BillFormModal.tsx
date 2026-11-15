@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Checkbox, Input, InputNumber, Typography, Button, App, Empty } from 'antd';
+import { Modal, Checkbox, Input, InputNumber, Typography, Button, App, Empty, DatePicker } from 'antd';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
+import dayjs, { type Dayjs } from 'dayjs';
 import { createBill, updateBill } from '../api/bills';
 import type { Bill, BillItemInput } from '../api/bills';
 import { colors } from '../theme';
@@ -40,12 +41,15 @@ export default function BillFormModal({ open, mode, orderUid, orderItems, bill, 
   const { message } = App.useApp();
   const [lines, setLines] = useState<Line[]>([]);
   const [saving, setSaving] = useState(false);
+  // Bill date — defaults to today, can be backdated (never a future date).
+  const [billDate, setBillDate] = useState<Dayjs>(dayjs());
 
   const anchorUid = orderItems[0]?.uid ?? '';
 
   useEffect(() => {
     if (!open) return;
     if (mode === 'edit' && bill) {
+      setBillDate(bill.createdAt ? dayjs(bill.createdAt) : dayjs());
       // Load the bill's existing lines.
       setLines(
         bill.items.map((it) => ({
@@ -58,6 +62,7 @@ export default function BillFormModal({ open, mode, orderUid, orderItems, bill, 
         }))
       );
     } else {
+      setBillDate(dayjs());
       // Seed one line per order item (unchecked), name defaults to the order type.
       setLines(
         orderItems.map((oi) => ({
@@ -105,11 +110,12 @@ export default function BillFormModal({ open, mode, orderUid, orderItems, bill, 
 
     setSaving(true);
     try {
+      const dateStr = billDate ? billDate.format('YYYY-MM-DD') : null;
       if (mode === 'create') {
-        await createBill(orderUid, items);
+        await createBill(orderUid, items, dateStr);
         message.success('Bill generated');
       } else if (bill) {
-        await updateBill(bill.uid, items);
+        await updateBill(bill.uid, items, dateStr);
         message.success('Bill updated');
       }
       onSaved();
@@ -137,6 +143,17 @@ export default function BillFormModal({ open, mode, orderUid, orderItems, bill, 
         <Empty description="This order has no items" />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+            <Text style={{ minWidth: 64 }}>Bill date</Text>
+            <DatePicker
+              value={billDate}
+              onChange={(d) => setBillDate(d ?? dayjs())}
+              allowClear={false}
+              format="DD MMM YYYY"
+              // Backdating is allowed; a future bill date is not.
+              disabledDate={(d) => !!d && d.isAfter(dayjs(), 'day')}
+            />
+          </div>
           {lines.map((l) => (
             <div
               key={l.key}

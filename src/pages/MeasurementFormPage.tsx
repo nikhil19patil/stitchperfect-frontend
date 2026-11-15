@@ -89,7 +89,8 @@ export default function MeasurementFormPage({ mode }: Props) {
   // Create-order-only state
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomerUid, setSelectedCustomerUid] = useState<string | undefined>();
-  const [dueDate, setDueDate] = useState<Dayjs>(dayjs().add(1, 'month'));
+  // Optional: clear it when there's no committed delivery date yet.
+  const [dueDate, setDueDate] = useState<Dayjs | null>(dayjs().add(1, 'month'));
   const [estimatedCost, setEstimatedCost] = useState<number | null>(null);
 
   // Previous-measurements prefill
@@ -307,7 +308,7 @@ export default function MeasurementFormPage({ mode }: Props) {
         const createPayload = {
           ...payload,
           userUid: selectedCustomerUid!,
-          dueDate: dueDate.format('YYYY-MM-DDTHH:mm:ss'),
+          dueDate: dueDate ? dueDate.format('YYYY-MM-DDTHH:mm:ss') : null,
           estimatedCost: estimatedCost ?? 0,
         };
         const result = await createOrder(createPayload as never);
@@ -373,8 +374,9 @@ export default function MeasurementFormPage({ mode }: Props) {
               {fieldLabel('Due Date')}
               <DatePicker
                 value={dueDate}
-                onChange={(d) => d && setDueDate(d)}
-                allowClear={false}
+                onChange={(d) => setDueDate(d)}
+                allowClear
+                placeholder="No due date"
                 format="DD MMM YYYY"
                 style={{ width: '100%' }}
               />

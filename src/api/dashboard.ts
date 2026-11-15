@@ -25,11 +25,18 @@ export interface UnpurchasedMaterialsByOrder {
   orderItems: OrderItemWithMaterials[];
 }
 
+export interface DeliverySummary {
+  overdue: number;
+  dueThisWeek: number;
+  noDueDate: number;
+}
+
 export interface Dashboard {
   totalOrders: number;
   orderCountsByStatus: Record<string, number>;
   activeNonAdminUsers: number;
   unpurchasedMaterialsByOrder: UnpurchasedMaterialsByOrder[];
+  deliverySummary: DeliverySummary;
 }
 
 export const getDashboard = () =>

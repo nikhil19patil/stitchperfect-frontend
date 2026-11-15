@@ -131,6 +131,19 @@ export interface MeasurementPayload {
 export const getOrderTypes = () =>
   apiClient.get<OrderType[]>('/order-types').then((r) => r.data);
 
+// ── Delivery schedule (planning view) ──
+export interface ScheduleOrder {
+  uid: string;
+  orderNumber: number | null;
+  customerName: string;
+  dueDate: string | null; // ISO date (yyyy-MM-dd) or null when no due date is set
+  status: string;
+}
+
+/** Open orders (not delivered/cancelled) for the current boutique, sorted by due date. */
+export const getDeliverySchedule = () =>
+  apiClient.get<ScheduleOrder[]>('/orders/schedule').then((r) => r.data);
+
 export const searchOrders = (
   customerName: string,
   page = 0,
@@ -193,7 +206,7 @@ export const getOrderStatuses = () =>
 
 export interface UpdateOrderPayload {
   userUid: string;
-  dueDate: string;
+  dueDate: string | null;
   estimatedCost: number;
   statusUid: string;
 }
