@@ -19,6 +19,7 @@ export interface OrderSummary {
   statusName: string;
   orderDate: string | null;
   dueDate: string | null;
+  billCount: number;
 }
 
 export interface PagedOrders {
@@ -75,6 +76,7 @@ interface RawOrderListItem {
   status: RawStatus;
   orderDate: string | null;
   dueDate: string | null;
+  billCount?: number;
 }
 interface RawPaged<T> {
   content: T[];
@@ -172,6 +174,7 @@ export const searchOrders = (
           statusName: o.status?.status ?? '',
           orderDate: o.orderDate ?? null,
           dueDate: o.dueDate ?? null,
+          billCount: o.billCount ?? 0,
         })
       ),
     }));

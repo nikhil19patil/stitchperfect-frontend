@@ -188,6 +188,15 @@ export default function OrdersPage() {
                       {maskMobile(order.customerMobile)}
                     </Text>
                   </div>
+                  {order.billCount > 0 && (
+                    <Tag
+                      color="green"
+                      style={{ flexShrink: 0, borderRadius: 12, fontWeight: 500 }}
+                      title={`${order.billCount} bill${order.billCount > 1 ? 's' : ''} generated`}
+                    >
+                      🧾 {order.billCount}
+                    </Tag>
+                  )}
                   <Tag color={sc} style={{ flexShrink: 0, borderRadius: 12, fontWeight: 500, textTransform: 'capitalize' }}>
                     {order.statusName?.replace(/_/g, ' ')}
                   </Tag>
