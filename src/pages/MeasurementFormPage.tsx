@@ -89,8 +89,8 @@ export default function MeasurementFormPage({ mode }: Props) {
   // Create-order-only state
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomerUid, setSelectedCustomerUid] = useState<string | undefined>();
-  // Optional: clear it when there's no committed delivery date yet.
-  const [dueDate, setDueDate] = useState<Dayjs | null>(dayjs().add(1, 'month'));
+  // No default due date — orders start without one; staff set it when there's a committed date.
+  const [dueDate, setDueDate] = useState<Dayjs | null>(null);
   const [estimatedCost, setEstimatedCost] = useState<number | null>(null);
 
   // Previous-measurements prefill

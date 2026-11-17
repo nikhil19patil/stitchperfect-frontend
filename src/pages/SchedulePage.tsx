@@ -6,17 +6,10 @@ import { ArrowLeftOutlined, CalendarOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import { getDeliverySchedule, type ScheduleOrder } from '../api/orders';
+import { statusColor } from '../theme';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
-
-// Status label → antd tag color, matching the rest of the app's status treatment.
-const STATUS_COLOR: Record<string, string> = {
-  not_started: 'default',
-  in_progress: 'processing',
-  on_hold: 'warning',
-  completed: 'success',
-};
 
 const prettyStatus = (s: string) =>
   s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -41,7 +34,7 @@ function OrderRow({ order, onOpen }: { order: ScheduleOrder; onOpen: () => void 
           {order.dueDate ? `Due ${dayjs(order.dueDate).format('ddd, DD MMM YYYY')}` : 'No due date'}
         </Text>
       </div>
-      <Tag color={STATUS_COLOR[order.status] ?? 'default'} style={{ marginInlineEnd: 0 }}>
+      <Tag color={statusColor(order.status)} style={{ marginInlineEnd: 0, borderRadius: 12, fontWeight: 500 }}>
         {prettyStatus(order.status)}
       </Tag>
     </div>
