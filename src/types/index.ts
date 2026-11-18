@@ -87,6 +87,7 @@ export type Feature =
   | 'work'
   | 'bills'
   | 'reports'
+  | 'schedule'
   | 'self'
 
 export type Action = 'view' | 'add' | 'edit' | 'delete' | 'approve'
@@ -109,6 +110,8 @@ export const FEATURES: FeatureDefinition[] = [
   // Boutique-wide turnover — a bigger disclosure than one order's bill, so it is
   // separate from `bills` and off by default for every role except Admin.
   { key: 'reports',           label: 'Reports & Revenue', actions: ['view'] },
+  // Delivery planning view (open orders by due date + the dashboard "Upcoming Deliveries").
+  { key: 'schedule',          label: 'Delivery Schedule', actions: ['view'] },
 ]
 
 export const ALL_ACTIONS: Action[] = ['view', 'add', 'edit', 'delete', 'approve']
