@@ -3,10 +3,11 @@ import {
   Card, Spin, Empty, Tag, Typography, Badge, Calendar, Button, Grid,
 } from 'antd';
 import { ArrowLeftOutlined, CalendarOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import { getDeliverySchedule, type ScheduleOrder } from '../api/orders';
 import { statusColor } from '../theme';
+import { can, isSelfOnly } from '../permissions';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -119,6 +120,9 @@ export default function SchedulePage() {
     const key = selectedDate.format('YYYY-MM-DD');
     return (orders ?? []).filter((o) => o.dueDate === key);
   }, [orders, selectedDate]);
+
+  // Delivery planning is gated like billing — staff with bills:view, not self-only customers.
+  if (isSelfOnly() || !can('bills', 'view')) return <Navigate to="/" replace />;
 
   return (
     <div style={{ maxWidth: 960, margin: '0 auto', padding: screens.md ? 24 : 12 }}>

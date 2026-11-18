@@ -379,14 +379,17 @@ export default function OrderDetailPage() {
             </Button>
           )}
           {/* The acknowledgement a customer gets when they hand work in — what was
-              received, what will be stitched, and the estimate. Not a bill. */}
-          <Button
-            icon={<FileTextOutlined />}
-            loading={receiptBusy}
-            onClick={handleReceipt}
-          >
-            Receipt
-          </Button>
+              received, what will be stitched, and the estimate. Not a bill. Gated like
+              bills, so only billing-access staff (not customers) can generate it. */}
+          {!selfOnly && can('bills', 'view') && (
+            <Button
+              icon={<FileTextOutlined />}
+              loading={receiptBusy}
+              onClick={handleReceipt}
+            >
+              Receipt
+            </Button>
+          )}
           {can('users', 'view') && (
             <Button
               icon={<WhatsAppOutlined />}

@@ -6,7 +6,7 @@ import { ReloadOutlined } from '@ant-design/icons';
 import { getDashboard, updateMaterial } from '../api/dashboard';
 import type { Dashboard, Material } from '../api/dashboard';
 import { colors } from '../theme';
-import { can } from '../permissions';
+import { can, isSelfOnly } from '../permissions';
 
 const { Title, Text } = Typography;
 
@@ -216,7 +216,7 @@ export default function DashboardPage() {
             <NavCard emoji="🧾" title="Expenses" onClick={() => navigate('/expenses')} />
           </Col>
         )}
-        {can('orders', 'view') && (
+        {!isSelfOnly() && can('bills', 'view') && (
           <Col xs={24} sm={12} md={6} lg={5}>
             <NavCard emoji="📅" title="Schedule" onClick={() => navigate('/schedule')} />
           </Col>
@@ -224,7 +224,7 @@ export default function DashboardPage() {
       </Row>
 
       {/* Upcoming Deliveries: at-a-glance workload, links to the full schedule. */}
-      {can('orders', 'view') && (() => {
+      {!isSelfOnly() && can('bills', 'view') && (() => {
         const ds = data.deliverySummary ?? { overdue: 0, dueThisWeek: 0, noDueDate: 0 };
         const tiles = [
           { label: 'Overdue', value: ds.overdue, color: '#ef4444' },
