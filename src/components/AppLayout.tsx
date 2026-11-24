@@ -7,6 +7,7 @@ import {
   ShopOutlined,
   MenuOutlined,
   ScissorOutlined,
+  ColumnHeightOutlined,
   AppstoreAddOutlined,
   CrownOutlined,
   SettingOutlined,
@@ -63,6 +64,11 @@ export const AppLayout: React.FC = () => {
       key: '/work-types',
       icon: <ScissorOutlined />,
       label: 'Work Types',
+    },
+    {
+      key: '/measurement-order',
+      icon: <ColumnHeightOutlined />,
+      label: 'Measurement Order',
     },
     {
       key: '/settings',

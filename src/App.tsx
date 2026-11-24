@@ -13,6 +13,7 @@ const RolesPage = lazy(() => import('./pages/RolesPage').then((m) => ({ default:
 const RoleDetailPage = lazy(() => import('./pages/RoleDetailPage').then((m) => ({ default: m.RoleDetailPage })))
 const UsersPage = lazy(() => import('./pages/UsersPage').then((m) => ({ default: m.UsersPage })))
 const WorkTypesPage = lazy(() => import('./pages/WorkTypesPage').then((m) => ({ default: m.WorkTypesPage })))
+const MeasurementOrderPage = lazy(() => import('./pages/MeasurementOrderPage').then((m) => ({ default: m.MeasurementOrderPage })))
 const BoutiquesPage = lazy(() => import('./pages/BoutiquesPage').then((m) => ({ default: m.BoutiquesPage })))
 const SuperAdminsPage = lazy(() => import('./pages/SuperAdminsPage').then((m) => ({ default: m.SuperAdminsPage })))
 const BoutiqueSettingsPage = lazy(() => import('./pages/BoutiqueSettingsPage').then((m) => ({ default: m.BoutiqueSettingsPage })))
@@ -46,6 +47,7 @@ export default function App() {
                   <Route path="/roles/:uid" element={<RoleDetailPage />} />
                   <Route path="/users" element={<UsersPage />} />
                   <Route path="/work-types" element={<WorkTypesPage />} />
+                  <Route path="/measurement-order" element={<MeasurementOrderPage />} />
                   <Route path="/boutiques" element={<BoutiquesPage />} />
                   <Route path="/super-admins" element={<SuperAdminsPage />} />
                   <Route path="/app-version" element={<AppVersionPage />} />
