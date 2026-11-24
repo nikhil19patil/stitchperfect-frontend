@@ -21,7 +21,8 @@ import { uploadImageFile, attachOrderImages, deleteOrderImage } from '../api/ima
 import type { AttachImage } from '../api/images';
 import { compressImage } from '../utils/imageCompression';
 import { can } from '../permissions';
-import { MEASUREMENT_MAPPINGS, FIELD_TO_API_KEY, API_KEY_TO_FIELD, SLEEVE_TYPES } from '../measurementMappings';
+import { mergeOrder, FIELD_TO_API_KEY, API_KEY_TO_FIELD, SLEEVE_TYPES } from '../measurementMappings';
+import { useMeasurementOrderMap } from '../api/measurementSettings';
 import { colors } from '../theme';
 import OrderTypeGrid from '../components/OrderTypeGrid';
 
@@ -103,8 +104,11 @@ export default function MeasurementFormPage({ mode }: Props) {
   const [existingImages, setExistingImages] = useState<OrderImage[]>([]);
   const [imageType, setImageType] = useState('design');
 
+  const measurementOrderMap = useMeasurementOrderMap();
   const showSleeves = selectedType ? SLEEVE_TYPES.has(selectedType.name) : false;
-  const fields = selectedType ? (MEASUREMENT_MAPPINGS[selectedType.name] ?? []) : [];
+  const fields = selectedType
+    ? mergeOrder(selectedType.name, measurementOrderMap[selectedType.uid] ?? [])
+    : [];
 
   const prefillFromItem = useCallback((item: OrderItem, types: OrderType[]) => {
     const type = types.find((t) => t.uid === item.orderType?.uid);

@@ -143,6 +143,33 @@ export const MEASUREMENT_MAPPINGS: Record<string, [string, string][]> = {
   ],
 };
 
+/**
+ * Apply a boutique's saved measurement sequence (a list of field keys) to an order type's
+ * built-in fields. Saved keys come first in their saved order; any default field the saved
+ * order omits is appended in default order (so new fields still appear); saved keys no longer
+ * in the default are dropped. An empty savedOrder yields the plain default. Returns [key,label].
+ */
+export function mergeOrder(orderTypeName: string, savedOrder: string[]): [string, string][] {
+  const def = MEASUREMENT_MAPPINGS[orderTypeName] ?? [];
+  const labelByKey = new Map(def.map(([k, l]) => [k, l]));
+  const seen = new Set<string>();
+  const result: [string, string][] = [];
+  for (const k of savedOrder) {
+    const label = labelByKey.get(k);
+    if (label !== undefined && !seen.has(k)) {
+      result.push([k, label]);
+      seen.add(k);
+    }
+  }
+  for (const [k, label] of def) {
+    if (!seen.has(k)) {
+      result.push([k, label]);
+      seen.add(k);
+    }
+  }
+  return result;
+}
+
 // Map snake_case field names to camelCase API keys
 export const FIELD_TO_API_KEY: Record<string, string> = {
   full_shoulder: 'fullShoulder',

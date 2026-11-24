@@ -14,7 +14,8 @@ import { getOrderDetails, getOrderStatuses, updateOrder, deleteOrder } from '../
 import type { OrderDetails, OrderItem, OrderStatus } from '../api/orders';
 import { getBillsForOrder, deleteBill } from '../api/bills';
 import type { Bill } from '../api/bills';
-import { MEASUREMENT_MAPPINGS, FIELD_TO_API_KEY } from '../measurementMappings';
+import { FIELD_TO_API_KEY, mergeOrder } from '../measurementMappings';
+import { useMeasurementOrderMap } from '../api/measurementSettings';
 import { colors, statusColor, orderTypeColor } from '../theme';
 import WhatsAppMessagesModal from '../components/WhatsAppMessagesModal';
 import { can, isSelfOnly } from '../permissions';
@@ -28,9 +29,12 @@ import { getCurrentBoutique } from '../api/auth';
 
 const { Title, Text } = Typography;
 
-function buildMeasurementItems(item: OrderItem): DescriptionsProps['items'] {
+function buildMeasurementItems(
+  item: OrderItem,
+  orderMap: Record<string, string[]>,
+): DescriptionsProps['items'] {
   const typeName = item.orderType?.name ?? '';
-  const fields = MEASUREMENT_MAPPINGS[typeName] ?? [];
+  const fields = mergeOrder(typeName, orderMap[item.orderType?.uid ?? ''] ?? []);
   const m = item.measurement ?? {};
 
   return fields
@@ -43,8 +47,8 @@ function buildMeasurementItems(item: OrderItem): DescriptionsProps['items'] {
     .filter(Boolean) as DescriptionsProps['items'];
 }
 
-function MeasurementView({ item }: { item: OrderItem }) {
-  const items = buildMeasurementItems(item);
+function MeasurementView({ item, orderMap }: { item: OrderItem; orderMap: Record<string, string[]> }) {
+  const items = buildMeasurementItems(item, orderMap);
   const hasMeasurements = items && items.length > 0;
 
   return (
@@ -108,6 +112,7 @@ export default function OrderDetailPage() {
   const { orderUid } = useParams<{ orderUid: string }>();
   const navigate = useNavigate();
   const { message } = App.useApp();
+  const measurementOrderMap = useMeasurementOrderMap();
 
   const [order, setOrder] = useState<OrderDetails | null>(null);
   const [statuses, setStatuses] = useState<OrderStatus[]>([]);
@@ -322,7 +327,7 @@ export default function OrderDetailPage() {
       children: (
         <>
           {item.comment && <div style={{ marginBottom: 10 }}><Text type="secondary">Note: {item.comment}</Text></div>}
-          <MeasurementView item={item} />
+          <MeasurementView item={item} orderMap={measurementOrderMap} />
         </>
       ),
     };
