@@ -23,6 +23,7 @@ const WorkPage = lazy(() => import('./pages/WorkPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const ExpensesPage = lazy(() => import('./pages/ExpensesPage'));
 const SchedulePage = lazy(() => import('./pages/SchedulePage'));
+const GalleryPage = lazy(() => import('./pages/GalleryPage'));
 import Layout from './components/Layout';
 import { colors } from './theme';
 import { getAccessibleBoutiques } from './api/auth';
@@ -183,6 +184,7 @@ export default function App() {
               <Route path="/reports" element={<StaffOnly><ReportsPage /></StaffOnly>} />
               <Route path="/expenses" element={<StaffOnly><ExpensesPage /></StaffOnly>} />
               <Route path="/schedule" element={<StaffOnly><SchedulePage /></StaffOnly>} />
+              <Route path="/gallery" element={<StaffOnly><GalleryPage /></StaffOnly>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

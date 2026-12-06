@@ -221,6 +221,11 @@ export default function DashboardPage() {
             <NavCard emoji="📅" title="Schedule" onClick={() => navigate('/schedule')} />
           </Col>
         )}
+        {can('gallery', 'view') && (
+          <Col xs={24} sm={12} md={6} lg={5}>
+            <NavCard emoji="🖼️" title="Gallery" onClick={() => navigate('/gallery')} />
+          </Col>
+        )}
       </Row>
 
       {/* Upcoming Deliveries: at-a-glance workload, links to the full schedule. */}
