@@ -88,6 +88,7 @@ export type Feature =
   | 'bills'
   | 'reports'
   | 'schedule'
+  | 'gallery'
   | 'self'
 
 export type Action = 'view' | 'add' | 'edit' | 'delete' | 'approve'
@@ -112,6 +113,8 @@ export const FEATURES: FeatureDefinition[] = [
   { key: 'reports',           label: 'Reports & Revenue', actions: ['view'] },
   // Delivery planning view (open orders by due date + the dashboard "Upcoming Deliveries").
   { key: 'schedule',          label: 'Delivery Schedule', actions: ['view'] },
+  // Image gallery — all order images in one place, grouped by order (customer + date).
+  { key: 'gallery',           label: 'Image Gallery',     actions: ['view'] },
 ]
 
 export const ALL_ACTIONS: Action[] = ['view', 'add', 'edit', 'delete', 'approve']
