@@ -11,6 +11,7 @@ import {
   getExpenses, createExpense, updateExpense, deleteExpense, uploadBillImage, removeBillImage,
   type Expense,
 } from '../api/expenses';
+import { compressImage } from '../utils/imageCompression';
 
 const { Title, Text } = Typography;
 
@@ -81,9 +82,20 @@ export default function ExpensesPage() {
   };
 
   const pickBill = (file: File) => {
-    setBillFile(file);
-    setBillPreview(URL.createObjectURL(file));
-    setBillCleared(false);
+    // Compress/convert to JPEG immediately — same logic as order images — so the
+    // bill photo we upload is shrunk to target size (and HEIC camera captures become
+    // a renderable JPEG). Done async; antd auto-upload is prevented below.
+    (async () => {
+      let prepared = file;
+      try {
+        prepared = await compressImage(file);
+      } catch {
+        prepared = file;
+      }
+      setBillFile(prepared);
+      setBillPreview(URL.createObjectURL(prepared));
+      setBillCleared(false);
+    })();
     return false; // prevent antd auto-upload
   };
 
