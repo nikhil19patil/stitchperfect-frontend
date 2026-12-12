@@ -13,6 +13,7 @@ import {
   getWhatsappTemplates, createWhatsappTemplate, updateWhatsappTemplate, deleteWhatsappTemplate,
 } from '../api/boutiques'
 import { useAuth } from '../context/AuthContext'
+import { compressLogo } from '../utils/imageCompression'
 import type { Boutique, WhatsappTemplate } from '../types'
 
 const { Title, Text } = Typography
@@ -76,7 +77,15 @@ export const BoutiqueSettingsPage: React.FC = () => {
     }
     setBusy(true)
     try {
-      const updated = await uploadBoutiqueLogo(file as File)
+      // Compress before upload — same shrink logic as order images, but with a
+      // transparency guard so transparent PNG/WebP logos keep their alpha.
+      let prepared = file as File
+      try {
+        prepared = await compressLogo(file as File)
+      } catch {
+        prepared = file as File
+      }
+      const updated = await uploadBoutiqueLogo(prepared)
       setBoutique(updated)
       message.success('Logo updated')
     } catch (err: any) {
