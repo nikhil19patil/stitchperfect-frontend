@@ -5,6 +5,9 @@
   "description": "StitchPerfect frontend monorepo — two independent React/Vite applications (admin, measurements). This root package intentionally has no dependencies and no npm workspaces; each app installs and builds in isolation.",
   "scripts": {
     "install:all": "npm --prefix apps/admin ci && npm --prefix apps/measurements ci",
+    "dev": "trap 'kill 0' INT; npm run dev:admin & npm run dev:measurements & wait",
+    "dev:admin": "npm --prefix apps/admin run dev",
+    "dev:measurements": "npm --prefix apps/measurements run dev",
     "build:admin": "npm --prefix apps/admin run build",
     "build:measurements": "npm --prefix apps/measurements run build",
     "build:all": "npm run build:admin && npm run build:measurements"
