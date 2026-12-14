@@ -1,0 +1,30 @@
+# StitchPerfect frontend monorepo — root .gitignore
+# NOTE: unlike the original app repos, this monorepo DOES track each app's
+# package-lock.json (see apps/*/package-lock.json). Do not add a rule that
+# ignores package-lock.json here.
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+*.tar.gz
+
+# Environment files with real values (never commit secrets).
+# Sanitized apps/*/.env.example files ARE tracked (force-added).
+.env
+.env.*
+!.env.example
+
+# Logs / coverage
+*-debug.log*
+coverage/
+
+# OS / editor / misc
+.DS_Store
+*.pem
+.vercel

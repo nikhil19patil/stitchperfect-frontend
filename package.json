@@ -1,0 +1,12 @@
+{
+  "name": "stitchperfect-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "description": "StitchPerfect frontend monorepo — two independent React/Vite applications (admin, measurements). This root package intentionally has no dependencies and no npm workspaces; each app installs and builds in isolation.",
+  "scripts": {
+    "install:all": "npm --prefix apps/admin ci && npm --prefix apps/measurements ci",
+    "build:admin": "npm --prefix apps/admin run build",
+    "build:measurements": "npm --prefix apps/measurements run build",
+    "build:all": "npm run build:admin && npm run build:measurements"
+  }
+}
