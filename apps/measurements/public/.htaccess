@@ -1,0 +1,19 @@
+# SPA fallback for Apache / GoDaddy cPanel hosting.
+#
+# This is a single-page app: only index.html exists on the server. The "pages"
+# (/login, /privacy, /terms, /orders, ...) are drawn in the browser by React Router.
+# Without the rule below, opening or refreshing one of those URLs directly — which is
+# exactly what the Google Play reviewer does with the privacy-policy link — returns a
+# 404, because there is no file at that path.
+#
+# The rule says: if the requested path is a real file or folder (assets, images,
+# index.html) serve it as-is; otherwise serve index.html and let React Router render
+# the right page.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+  RewriteRule ^ index.html [L]
+</IfModule>
