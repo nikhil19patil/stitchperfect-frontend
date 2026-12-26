@@ -2,6 +2,11 @@
   box-sizing: border-box;
 }
 
+/* Light-only design: see the color-scheme meta tag in index.html. */
+:root {
+  color-scheme: only light;
+}
+
 html,
 body,
 #root {

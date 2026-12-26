@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Card, Form, Input, Button, Typography, Alert, Select } from 'antd'
 import { UserOutlined, LockOutlined, ShopOutlined } from '@ant-design/icons'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { login } from '../api/auth'
 import { getAdminBoutiques, getMyBoutiquesIncludingInactive } from '../api/boutiques'
 import { useAuth } from '../context/AuthContext'
@@ -19,6 +19,14 @@ export const LoginPage: React.FC = () => {
   const [pendingAuth, setPendingAuth] = useState<{ token: string; userUid: string; userName: string; isSuperAdmin: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  // Set by the API client when a request came back 401 (the token expired).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [sessionExpired, setSessionExpired] = useState(searchParams.get('expired') === '1')
+  useEffect(() => {
+    // Drop the flag from the URL so a refresh doesn't show the notice again.
+    if (searchParams.has('expired')) setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams])
 
   /** Distinguishes "your boutique is switched off" from "you are not an admin anywhere". */
   const explainNoAdminBoutique = async (): Promise<string> => {
@@ -102,6 +110,16 @@ export const LoginPage: React.FC = () => {
           <Text type="secondary">Admin Console</Text>
         </div>
 
+        {sessionExpired && !error && (
+          <Alert
+            message="Your session has expired. Please log in again."
+            type="warning"
+            showIcon
+            closable
+            onClose={() => setSessionExpired(false)}
+            style={{ marginBottom: 16 }}
+          />
+        )}
         {error && <Alert message={error} type="error" showIcon style={{ marginBottom: 16 }} />}
 
         {step === 'credentials' ? (

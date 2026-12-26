@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Form, Input, Button, Card, Typography, Alert, Select } from 'antd';
 import { ShopOutlined, ArrowLeftOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { login, getAccessibleBoutiques, getMyBoutiquesIncludingInactive } from '../api/auth';
 import type { Boutique } from '../api/auth';
 import { loadPermissions } from '../permissions';
@@ -16,6 +16,14 @@ export default function LoginPage() {
   // When the user belongs to more than one boutique, show a selection step.
   const [boutiques, setBoutiques] = useState<Boutique[] | null>(null);
   const navigate = useNavigate();
+
+  // Set by the API client when a request came back 401 (the token expired).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [sessionExpired, setSessionExpired] = useState(searchParams.get('expired') === '1');
+  useEffect(() => {
+    // Drop the flag from the URL so a refresh doesn't show the notice again.
+    if (searchParams.has('expired')) setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const finalize = async (boutique: Boutique) => {
     localStorage.setItem('boutiqueUid', boutique.uid);
@@ -134,6 +142,16 @@ export default function LoginPage() {
             {boutiques ? 'Select Boutique' : 'Login'}
           </Text>
         </div>
+        {sessionExpired && !error && (
+          <Alert
+            message="Your session has expired. Please log in again."
+            type="warning"
+            showIcon
+            closable
+            onClose={() => setSessionExpired(false)}
+            style={{ marginBottom: 16 }}
+          />
+        )}
         {error && (
           <Alert
             message={error}

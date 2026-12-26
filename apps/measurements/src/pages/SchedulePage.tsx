@@ -76,6 +76,9 @@ export default function SchedulePage() {
   const [orders, setOrders] = useState<ScheduleOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<Dayjs | null>(null);
+  // The date the calendar is showing. Kept apart from selectedDate so the year/month
+  // pickers can move the calendar without picking a day (or being snapped back to it).
+  const [panelDate, setPanelDate] = useState<Dayjs>(() => dayjs());
 
   useEffect(() => {
     getDeliverySchedule()
@@ -151,8 +154,12 @@ export default function SchedulePage() {
           <Card style={{ borderRadius: 16, margin: '16px 0' }} styles={{ body: { padding: screens.md ? 12 : 4 } }}>
             <Calendar
               fullscreen={false}
-              value={selectedDate ?? today}
+              value={panelDate}
+              onPanelChange={(d) => setPanelDate(d)}
               onSelect={(d, info) => {
+                // Year/month pickers (and clicking a day in the next/previous month)
+                // move the calendar to that month.
+                setPanelDate(d);
                 if (info.source === 'date') {
                   const key = d.format('YYYY-MM-DD');
                   setSelectedDate((prev) => (prev && prev.format('YYYY-MM-DD') === key ? null : d));

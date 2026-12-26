@@ -29,8 +29,10 @@ apiClient.interceptors.response.use(
   (res) => res,
   (error) => {
     if (error.response?.status === 401 && !isSignInRequest(error.config?.url)) {
+      // Only call it an expired session if there was one to expire.
+      const hadSession = !!localStorage.getItem('token')
       localStorage.clear()
-      window.location.href = '/login'
+      window.location.href = hadSession ? '/login?expired=1' : '/login'
     }
     return Promise.reject(error)
   }
