@@ -88,8 +88,12 @@ export default function WorkPage() {
   const isManager = can('work', 'edit') || can('work', 'delete') || can('work', 'approve');
   const isAddOnly = can('work', 'add') && !isManager;
   const showFilters = isManager || isAddOnly;
+  // Only approved work is owed: pending and rejected entries stay in the list but
+  // never count towards the total.
   const filteredTotal = useMemo(
-    () => filtered.reduce((sum, e) => sum + (e.amount ?? 0), 0),
+    () => filtered
+      .filter((e) => e.status?.toLowerCase() === 'approved')
+      .reduce((sum, e) => sum + (e.amount ?? 0), 0),
     [filtered]
   );
 
@@ -185,7 +189,7 @@ export default function WorkPage() {
 
           <div style={{ marginTop: 10 }}>
             <Text style={{ fontSize: 15 }}>
-              Total:{' '}
+              Approved total:{' '}
               <Text strong style={{ fontSize: 16, color: colors.primary }}>
                 ₹{filteredTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Text>
